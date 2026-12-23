@@ -412,11 +412,26 @@ body[data-ui-active-page="tianjin-stage"] .chapter-dock button{color:#d1e4f1}
 .overview-stats strong{font-size:clamp(20px,1.9vw,28px);line-height:1.35}
 @media(max-width:680px){.overview-stats strong{font-size:clamp(16px,4.4vw,20px)}}
 </style>
+<style id="rain-entry">
+.site-header nav .rain-link{display:flex;align-items:center;gap:6px;white-space:nowrap}
+@media(min-width:1001px){
+ .site-header nav{position:relative}
+ .site-header nav .rain-link{position:absolute;left:calc(100% + 30px)}
+}
+@media(max-width:680px){.rain-link svg{display:none}}
+@media(max-width:389px){.site-header nav{gap:clamp(6px,25vw - 83px,13px)}}
+@media(max-width:359px){
+ .site-header .brand{gap:4px}
+ .site-header .brand b{font-size:18px}
+ body[data-ui-active-page] .site-header{padding-inline:8px;gap:8px}
+ .site-header nav{white-space:nowrap}
+}
+</style>
 </head>
 <body>
 <aside aria-label="网站声明" class="global-site-notice"><span aria-hidden="true" class="notice-label">ⓘ TAFA NOTICE</span>注意！此网站并非天津美术学院官方网站！<span aria-hidden="true" class="notice-squares">▪ ▪ ▪ ▪ ▪</span></aside><header class="site-header">
 <a aria-label="TAFA 首页" class="brand" data-ui-nav="intro-stage" href="#intro-stage"><img alt="" height="28" src="./tafa-favicon.png" width="24"/><b>TAFA</b><span>校园指南</span></a>
-<nav aria-label="主要导航"><a data-ui-nav="school-story" href="#school-story">校园概览</a><a data-ui-nav="campus-select" href="#campus-select">认识校区</a><a data-ui-nav="info-hub" href="#info-hub">入学指南</a><a data-ui-nav="tianjin-stage" href="#tianjin-stage">发现天津</a></nav>
+<nav aria-label="主要导航"><a data-ui-nav="school-story" href="#school-story">校园概览</a><a data-ui-nav="campus-select" href="#campus-select">认识校区</a><a data-ui-nav="info-hub" href="#info-hub">入学指南</a><a data-ui-nav="tianjin-stage" href="#tianjin-stage">发现天津</a><a class="rain-link" href="/rain/" aria-label="雨径赛车"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h1.5v14H1zM2 2h3v3H2zm6 0h3v3H8zM5 5h3v3H5zm6 0h3v3h-3zM2 8h3v3H2zm6 0h3v3H8z"/><path fill="none" stroke="currentColor" d="M2 2h12v9H2z"/></svg>雨径赛车</a></nav>
 <a class="header-contact" href="mailto:gaolele2008615@qq.com">联系作者 <span aria-hidden="true">↗</span></a>
 <div class="header-clock"><span>TIANJIN · LOCAL TIME</span><time id="localClock">--:--:--</time></div></header>
 <div aria-hidden="true" class="opening-animation" id="openingAnimation">
