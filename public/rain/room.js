@@ -34,7 +34,7 @@ export class Room{
    sentAt=time();
    const hello=this.token?{t:'join',code:this.code,token:this.token,loaded:this.params.loaded,swap,ack:this.ack,round:this.state?.round}:this.params;
    sentReady=!!hello.loaded;
-   w.send(JSON.stringify({...hello,version:3}));
+   w.send(JSON.stringify({...hello,version:3,maps:9}));
   };
   w.onmessage=e=>{
    if(this.closing||w!==this.ws&&w!==this.next)return;

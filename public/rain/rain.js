@@ -83,7 +83,7 @@ function boot(){
  show('loading',true);show('cancelLoad',!room);progress(1);
  loading=(async()=>{
   const {loader,streams,release,...paths}=await manifest();
-  if(release!==12||!streams)throw Error('version');
+  if(release!==13||!streams)throw Error('version');
   if(!window.WebAssembly||!window.WebGL2RenderingContext)throw Error('webgl');
   let pct=1,abortLoad,watch;
   const rearm=()=>{
@@ -100,7 +100,7 @@ function boot(){
   },room||touch?2:3);
   await script(loader);
   rearm();try{
-  const engine=window.createUnityInstance(track,{...paths,companyName:'Rainline',productName:'Rainline',productVersion:'12.0',devicePixelRatio:1,matchWebGLToCanvasSize:false,
+  const engine=window.createUnityInstance(track,{...paths,companyName:'Rainline',productName:'Rainline',productVersion:'13.0',devicePixelRatio:1,matchWebGLToCanvasSize:false,
    showBanner:(m,t)=>{if(t==='error'){console.error(m);abortLoad(Error('bootstrap'))}}},v=>{if(v>.89&&pct>85){progress(Math.max(pct,v*96));txt('loadText','准备车辆与场景')}});
   game=await Promise.race([engine,rejected]);
   }finally{clearTimeout(watch)}

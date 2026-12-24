@@ -113,3 +113,64 @@ body{min-height:100vh;min-height:100dvh}
  #proving #targets{order:3;width:100%}
  #proving .labbar:first-child .group{margin-inline:auto}
 }
+
+/* Route shelf. Keep the active course legible even while browsing other cards. */
+#routes{min-width:0}
+#places{grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(5px,.56vw,13px)}
+#places button{min-width:0;padding-inline:clamp(5px,.7vw,12px);white-space:nowrap;font-size:clamp(14px,1.115vw,19px);line-height:1.44}
+#places small{font-size:clamp(10px,.75vw,13px);letter-spacing:.044em}
+#places button em{position:absolute;right:0;top:0;background:#0a2531da;color:#92f2e5;font:600 10px/20px Meter;letter-spacing:.085em;padding-inline:6px}
+.routeLabel{gap:14px;font-variant-numeric:tabular-nums}
+.routeLabel strong{color:var(--gold);font-weight:600}
+.routeLabel .km{padding-inline-start:12px;border-left:1px solid #c9e0ed5c;letter-spacing:.08em;color:#e4edf0}
+.routeLabel .shifts{display:none}
+.routeLabel .shifts button{width:36px;height:30px;line-height:20px;font-size:24px;padding:0 0 3px}
+@media(max-width:1229px),(max-height:489px) and (orientation:landscape){
+ #places{display:flex;max-width:100%;gap:7px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;padding-bottom:3px;scrollbar-width:thin;scrollbar-color:#7b9ba675 transparent}
+ #places button{flex:0 0 clamp(136px,18.55vw,189px);scroll-snap-align:center}
+ .routeLabel .shifts{display:flex;gap:5px;margin-left:auto}
+ .routeLabel{gap:11px;letter-spacing:.012em;margin-bottom:6px}
+}
+@media(max-width:760px),(max-height:489px) and (orientation:landscape){
+ #places{scrollbar-width:none}
+ #places::-webkit-scrollbar{display:none}
+ #places button{flex-basis:clamp(125px,37.8vw,178px);font-size:14px;padding-inline:8px}
+ .routeLabel{white-space:nowrap;gap:9px;font-size:12px}
+ .routeLabel b{display:none}
+ .routeLabel strong{font-size:14px}
+ .routeLabel .km{font-size:11px;padding-left:8px}
+ .routeLabel .shifts button{width:35px;height:32px}
+ #condition{min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:413px){.routeLabel .km{display:none}}
+@media(max-height:489px) and (orientation:landscape){
+ #places button{font-size:13px;flex-basis:116px;height:65px;padding:0 0 5px}
+ #places small,.routeLabel .km{display:none}
+ #places button em{font-size:9px;line-height:16px}
+ .routeLabel{gap:7px}
+ .routeLabel .shifts button{height:28px;width:33px}
+}
+
+/* Controls and text move together when the garage is taller than the viewport. */
+body:not(.play) #tools{transform:translateY(var(--garage-shift,0px))}
+@media(max-width:760px) and (orientation:portrait){
+ #lobby:before,#lobby:after{position:absolute}
+}
+@media(max-height:489px) and (orientation:landscape) and (max-width:679px){
+ #lobby:after{background:linear-gradient(90deg,#07131cfc 0%,#08151fe8 44%,#08151f22 82%),linear-gradient(0deg,#061119 0%,transparent 44%)}
+}
+
+/* Reserve the safe areas and the map thumbnails before sizing the car preview. */
+@media(max-width:760px) and (orientation:portrait){
+ .touch #lobby{--photo:clamp(164px,calc(100dvh - var(--st) - var(--sb) - 578px),266px)}
+ .touch #lobby header{height:52px}
+ .touch #lobby:before{height:calc(var(--photo) + 32px);background-size:auto calc(var(--photo) * 1.42);background-position:75% 8px}
+ .touch #lobby:after{top:var(--st);background:linear-gradient(180deg,#06121dda,transparent 66px,transparent calc(var(--photo) - 35px),#08141d calc(var(--photo) + 19px))}
+ .touch #lobby main{margin-top:calc(var(--photo) - 52px);padding:2px 0}
+ .touch #home{gap:5px}
+ .touch #vehicles button{height:clamp(35px,4.6vh,44px)}
+ .touch .row .choices button{height:clamp(32px,4.3vh,42px)}
+ .touch #actions button,.touch #join button{height:clamp(40px,4.8vh,48px)}
+ .touch #places button{height:clamp(76px,9vh,93px)}
+ .touch #routes{margin-top:6px;margin-bottom:0}
+}
