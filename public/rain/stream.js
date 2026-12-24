@@ -29,7 +29,7 @@ export async function script(src){
   }catch(e){if(n===4)throw e;await backoff(n)}
  }
 }
-export function installStreaming(paths,streams,notify){
+export function installStreaming(paths,streams,notify,width=3){
  window.rainScript=src=>script(src).catch(err=>{notify(0,0,false,err);throw err});
  const assets=new Map();
  let goal=0,received=0;
@@ -44,7 +44,7 @@ export function installStreaming(paths,streams,notify){
    let idle;
    // Bound silence on the connection, even when a slow transfer is
    // making steady progress for longer than a single timeout.
-   const reset=()=>{clearTimeout(idle);idle=setTimeout(()=>controller.abort(),n<1?27000:48000)};
+   const reset=()=>{clearTimeout(idle);idle=setTimeout(()=>controller.abort(),n===0?12500:n===1?27000:48000)};
    reset();
    try{
     const res=await fetch(file,{cache:n?'reload':'default',credentials:'same-origin',signal:controller.signal});
@@ -75,10 +75,10 @@ export function installStreaming(paths,streams,notify){
   const bytes=parts.reduce((a,b)=>a+b[1],0);
   let i=0,cancelled=false;
   const inFlight=new Map();
-  // Up to three pieces of each stream at once. Never buffer the entire
+  // Reserve bandwidth for room updates during loading. Never buffer the entire
   // archive twice on mobile or expose a partial WASM module to Unity.
   function fill(){
-   for(let j=i;j<Math.min(i+3,parts.length);j++){
+   for(let j=i;j<Math.min(i+width,parts.length);j++){
     if(!inFlight.has(j))inFlight.set(j,read(parts[j]).then(value=>({value}),error=>({error})));
    }
   }

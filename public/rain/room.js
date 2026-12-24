@@ -28,11 +28,12 @@ export class Room{
   catch{this.retryLater(swap);return}
   this.next=w;
   const watchdog=setTimeout(()=>{if(this.next===w){this.next=null;w.close();this.retryLater(this.current)}},10000);
-  let sentAt=time();
+  let sentAt=time(),sentReady=false;
   w.onopen=()=>{
    if(w!==this.next||this.closing){w.close();return}
    sentAt=time();
    const hello=this.token?{t:'join',code:this.code,token:this.token,loaded:this.params.loaded,swap,ack:this.ack,round:this.state?.round}:this.params;
+   sentReady=!!hello.loaded;
    w.send(JSON.stringify({...hello,version:3}));
   };
   w.onmessage=e=>{
@@ -54,7 +55,10 @@ export class Room{
     this.best=Infinity;
     if(first)this.event('welcome',m);
     else if(paused)this.event('info','已回到原车位');
-    clearInterval(this.heartbeat);this.heartbeat=setInterval(()=>this.pulse(),3200);
+    // Loading may finish on the old socket while the replacement is in flight.
+    if(!sentReady&&this.params.loaded)this.send({t:'ready'});
+    this.probed=-Infinity;this.swapAfter=0;
+    clearInterval(this.heartbeat);this.heartbeat=setInterval(()=>this.pulse(false),650);
     this.renew=setTimeout(()=>this.dial(true),clamp(m.renew||249000,120000,268000));
     this.pulse();return;
    }
@@ -114,12 +118,18 @@ export class Room{
   };
   w.onerror=()=>{if(w.readyState<2)w.close()};
  }
- pulse(){
+ pulse(force=true){
   if(!this.current)return;
-  const age=time()-this.last;
-  if(age>11500&&!this.next)this.dial(true);
-  if(age>23500&&this.ws)this.ws.close();
-  else this.send({t:'ping',echo:time()});
+  const now=time(),age=now-this.last;
+  const driving=this.state?.phase==='run'&&!document.hidden;
+  // An open TCP socket may silently stop delivering frames. Probe it early
+  // during a race. Keep the normal ping budget when cars are moving.
+  const silent=driving?clamp(2150+3*this.rtt+4*this.jitter,2750,7400):9000;
+  if(age>silent&&!this.next&&now>=this.swapAfter)this.dial(true);
+  if(age>23500&&this.ws){this.ws.close();return}
+  if(force||now-this.probed>=(driving&&age>=1050?1150:3100)){
+   if(this.send({t:'ping',echo:now}))this.probed=now;
+  }
  }
  retryLater(swap){
   if(this.closing||this.next)return;
@@ -129,7 +139,9 @@ export class Room{
   }
   const n=this.tries=Math.min(this.tries+1,10);
   const ms=swap?Math.min(6500,1100*n):Math.min(3900,150*1.72**(n-1));
-  clearTimeout(this.retry);this.retry=setTimeout(()=>this.dial(!!this.current),ms*(.8+.4*Math.random()));
+  const delay=ms*(.8+.4*Math.random());
+  if(swap)this.swapAfter=time()+delay;
+  clearTimeout(this.retry);this.retry=setTimeout(()=>this.dial(!!this.current),delay);
  }
  fail(reason){this.close();this.event('lost',reason)}
  push(id,d,at,flow){

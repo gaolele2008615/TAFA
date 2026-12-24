@@ -97,7 +97,7 @@ function boot(){
    progress(pct);
    const mb=n=>(n/1048576).toFixed(1);
    txt('loadText',retry?'网络波动，正在重试…':bytes===total?'正在准备赛道…':'载入资源　'+mb(bytes)+' / '+mb(total)+' MB');
-  });
+  },room||touch?2:3);
   await script(loader);
   rearm();try{
   const engine=window.createUnityInstance(track,{...paths,companyName:'Rainline',productName:'Rainline',productVersion:'12.0',devicePixelRatio:1,matchWebGLToCanvasSize:false,
