@@ -1,0 +1,115 @@
+/* The garage always paints before the driving engine starts. */
+html{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);background:#07141d}
+body{min-height:100vh;min-height:100dvh}
+#lobby{touch-action:pan-y pinch-zoom;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+#lobby #places{touch-action:pan-x pan-y}
+#bootIssue{position:fixed;z-index:20;bottom:max(20px,var(--sb));left:50%;transform:translateX(-50%);width:min(90%,430px);background:#102434f7;color:#f8f9f7;border:1px solid #b5d6f749;border-radius:10px;padding:18px;box-shadow:0 14px 55px #0007}
+#bootIssue b{font-size:17px}#bootIssue p{font-size:14px;color:#d9e2e6;margin:5px 0 12px}
+#bootIssue button{min-height:40px;padding:0 13px}
+#bootIssue a{color:var(--gold);margin-left:13px}
+#touch button{-webkit-touch-callout:none;touch-action:none;-webkit-user-select:none;user-select:none}
+.touch button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.touch #tools{right:max(var(--sr),var(--edge));top:calc(var(--st) + 12px)}
+.touch #lobby{padding-top:var(--st);padding-bottom:calc(var(--sb) + 10px);padding-left:max(var(--edge),var(--sl));padding-right:max(var(--edge),var(--sr))}
+.touch #lobby input{font-size:16px;user-select:text}
+.touch #live{top:calc(var(--st) + 12px);left:max(var(--sl),2vw);white-space:nowrap}
+.touch #driverStatus{left:max(2vw,var(--sl));top:calc(var(--st) + 58px)}
+.touch #tools button,.touch #live button{border-radius:7px;min-height:34px}
+.touch #touch{--keys:clamp(60px,10vmax,88px);position:absolute;left:max(3vw,var(--sl));right:max(3vw,var(--sr));bottom:calc(var(--sb) + 12px);display:flex;align-items:end;justify-content:space-between;gap:5px}
+.touch #touch div{display:flex;align-items:end;gap:clamp(4px,1.25vw,12px)}
+.touch #touch button{position:relative;display:grid;place-items:center;background:linear-gradient(#1b2e3ad9,#07111cd9);color:#f6fbff;border:1px solid #d0e8f46b;border-radius:14px;font-size:15px;box-shadow:inset 0 2px 0 #ffffff12,0 5px 16px #0003;padding:0;height:var(--keys);width:clamp(56px,9vw,102px);font-weight:600}
+.touch #touch button[data-key=KeyS]{font-size:14px;width:clamp(60px,10vw,116px);background:linear-gradient(#862f30d9,#491b22de);border-color:#ffada18c}
+.touch #touch button[data-key=KeyW]{background:linear-gradient(#ffdd77,#f2b834);border-color:#ffe398;color:#172027;height:calc(var(--keys) + 9px)}
+.touch #touch button[data-key=Space]{height:calc(var(--keys)*.77);font-size:14px}
+.touch #touch button.pressed{background:#f8faff;color:#12222e;transform:translateY(2px);box-shadow:0 0 0 3px #ffffff63}
+.touch #split,.touch #speedo{bottom:calc(var(--sb) + clamp(60px,10vmax,88px) + 32px);min-width:128px;padding:6px 10px;border-radius:9px}
+.touch #split{left:max(var(--sl),3vw)}
+.touch #speedo{right:max(var(--sr),3vw)}
+.touch #speedo strong{font-size:33px}
+.touch #split b{font-size:22px}
+.touch #hint{bottom:calc(var(--sb) + 26px)}
+.touch #proving .labbar,.touch #inspection .upper,.touch #inspection .lower{padding-inline:max(10px,var(--sl)) max(10px,var(--sr))}
+.touch #proving .labbar:first-child,.touch #inspection .upper{padding-top:calc(var(--st) + 9px)}
+.touch #proving .labbar:last-child,.touch #inspection .lower{padding-bottom:calc(var(--sb) + 8px)}
+.touch #review{padding-top:calc(var(--st) + 8px)}
+.touch #time{white-space:nowrap}
+@media (max-width:760px) and (orientation:portrait){
+ .touch #lobby{--edge:4vw}
+ .touch #lobby:before{top:var(--st)}
+ .touch #tools{gap:3px}
+ .touch #tools button{min-width:33px;padding:0 6px}
+ .touch header .brand{font-size:clamp(17px,5.65vw,25px);gap:8px}
+ .touch #live{top:calc(var(--st) + 54px);left:4vw;right:4vw;gap:4px}
+ .touch #live button{flex:1;min-width:0;height:35px;padding:0 4px;font-size:13px}
+ .touch #driverStatus{top:calc(var(--st) + 99px);left:4vw}
+ .touch #slip{top:calc(var(--st) + 99px);max-width:47vw}
+ .touch #toast{top:calc(var(--st) + 155px);font-size:12px;max-width:45vw;white-space:normal}
+ .touch #touch{--keys:clamp(60px,9.6vh,94px);bottom:calc(var(--sb) + 14px)}
+ .touch #touch div{gap:1.25vw}
+ .touch #touch button,.touch #touch button[data-key=KeyS]{width:16.6vw;font-size:clamp(13px,3.7vw,16px);border-radius:12px}
+ .touch #touch button[data-key=KeyW]{height:calc(var(--keys) + 9px)}
+ .touch #touch button[data-key=KeyA],.touch #touch button[data-key=KeyD]{width:17vw}
+ .touch #speedo,.touch #split{bottom:calc(var(--sb) + clamp(60px,9.6vh,94px) + 31px)}
+ .touch #hud #hint{bottom:calc(var(--sb) + clamp(60px,9.6vh,94px) + 98px);font-size:12px}
+ .touch .driver{min-height:34px}
+ .touch #actions button,.touch #join button{min-height:40px}
+ .touch .row .choices button{min-height:32px}
+ .touch #lobby:has(#garage:not([hidden])) main,.touch #lobby:has(#loading:not([hidden])) main{margin-top:clamp(95px,19vh,190px)}
+ .touch #lobby:has(#loading:not([hidden])) #routes,.touch #lobby:has(#garage:not([hidden])) #routes{display:none}
+ .touch #panel button{min-height:42px}
+ .touch #review{gap:5px;flex-wrap:wrap}
+ .touch #review button{padding:0 7px;font-size:13px}
+ .touch #reviewCount{width:100%}
+}
+@media (max-width:382px){
+ .touch #tools button,.touch #tools #testCar,.touch #tools #inspect{min-width:30px;padding:0 4px;font-size:12px}
+ .touch #tools{gap:2px}
+ .touch #lobby header .brand{font-size:16px}
+ .touch #split,.touch #speedo{min-width:108px}
+ .touch #live button{padding:0 2px;font-size:12px}
+}
+@media (max-height:540px) and (orientation:landscape){
+ .touch #tools,.touch #live{top:calc(var(--st) + 7px)}
+ .touch #live{gap:3px}
+ .touch #live button{padding:0 6px}
+ .touch #driverStatus{top:calc(var(--st) + 46px)}
+ .touch #touch{--keys:clamp(48px,14.6dvh,76px);bottom:max(calc(var(--sb) + 3px),10px)}
+ .touch #touch button{border-radius:12px}
+ .touch #split,.touch #speedo{bottom:calc(max(var(--sb),7px) + clamp(48px,14.6dvh,76px) + 19px);min-width:119px;padding:4px 8px}
+ .touch #split b{font-size:20px}
+ .touch #speedo strong{font-size:29px}
+ .touch #speedo b{width:27px;font-size:19px;margin-right:7px}
+ .touch #hint{max-width:34vw;font-size:12px;white-space:normal;bottom:max(calc(var(--sb) + 8px),14px)}
+ .touch #toast{top:calc(var(--st) + 50px);font-size:12px}
+ .touch #slip{top:calc(var(--st) + 78px)}
+ .touch #tools{right:max(var(--sr),2vw)}
+ .touch #lobby{--edge:3vw}
+}
+@media (max-width:740px) and (orientation:landscape){
+ .touch.play #tools #help{display:none}
+ .touch #live button,.touch #tools button{padding:0 5px;font-size:12px;min-width:30px}
+ .touch #driverStatus{width:139px}
+ .touch .rank{font-size:10px}
+ .touch #impactDetail{display:none}
+}
+@media (max-height:345px) and (orientation:landscape){
+ .touch #driverStatus{top:42px;width:135px}.touch .rank{height:18px}
+ .touch #damageNote{font-size:11px;padding:2px 4px}
+ .touch #split .bar,.touch #speedo .bar{display:none}
+}
+#proving #testDrive{min-width:62px}
+@media(max-width:650px){
+ #proving #testDrive{min-width:46px}
+ #proving .labbar:first-child .group button{padding-inline:6px;min-width:38px}
+ #proving .labbar:first-child .group{gap:4px}
+}
+@media(max-width:366px){
+ #proving .labbar:first-child{column-gap:4px}
+ #proving .labbar:first-child .labtitle{display:none}
+ #proving .labbar:first-child .group{flex-grow:1;justify-content:space-between}
+}
+@media(max-height:460px) and (max-width:685px){
+ #proving .labbar:first-child{flex-wrap:wrap}
+ #proving #targets{order:3;width:100%}
+ #proving .labbar:first-child .group{margin-inline:auto}
+}

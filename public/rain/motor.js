@@ -28,7 +28,7 @@ export function mix(a,off){
  const v=Math.abs(a[3])/32,r=a[17];
  tune(gain.gain,off?0:.72);
  tune(rev,19.6+117.4*r);tune(engine.hz,780+1700*r);
- tune(engine.amp,.09+.102*a[25]+.073*r);
+ tune(engine.amp,(a[55]===1||a[55]===3)?0:.09+.102*a[25]+.073*r);
  tune(air.amp,.017*a[23]+.045*v+.025*a[29]);tune(road.amp,.14+.41*v+.27*a[28]);
  tune(whistle.source.frequency,190+1230*v+240*r);tune(whistle.amp,.013*v);
  tune(scrape.amp,a[24]*v*.072);tune(wiper.amp,.063*a[26]);

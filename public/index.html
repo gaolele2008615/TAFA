@@ -7,9 +7,11 @@
 <meta content="天津美术学院介绍与校区导航" name="description"/>
 <title>TAFA欢迎您</title>
 <link href="./tafa-favicon.png?v=1" rel="icon" type="image/png"/>
-<link as="image" href="./tafa-banner.png" rel="preload"/>
-<link as="image" href="./download.png" rel="preload"/>
+<link as="image" href="./phone/campus-0.webp" type="image/webp" fetchpriority="high" media="(max-width: 760px), (pointer: coarse)" rel="preload"/>
+<link as="image" href="./tafa-banner.png" media="(min-width: 761px) and (pointer: fine)" rel="preload"/>
+<link as="image" href="./download.png" media="(min-width: 761px) and (pointer: fine)" rel="preload"/>
 <script>
+    if (!matchMedia('(max-width: 760px), (pointer: coarse), (prefers-reduced-motion: reduce)').matches) {
     document.documentElement.classList.add('intro-pending');
     // Fail open if initialization is interrupted; never leave the reader trapped.
     window.introSafetyTimer = setTimeout(() => {
@@ -18,9 +20,10 @@
       document.querySelectorAll('[data-intro-inert]').forEach(el => { el.inert = false; el.removeAttribute('data-intro-inert'); });
       window.dispatchEvent(new Event('intro-failsafe'));
     }, 9000);
+    }
   </script>
-<link as="image" href="./tianjin-eye-updated.png" rel="preload"/>
-<link as="image" href="./jiefang-bridge-updated.png" rel="preload"/>
+<link as="image" href="./tianjin-eye-updated.png" media="(min-width: 761px) and (pointer: fine)" rel="preload"/>
+<link as="image" href="./jiefang-bridge-updated.png" media="(min-width: 761px) and (pointer: fine)" rel="preload"/>
 <!-- 将 download.png、north-campus.png、campus-gate.png 放在本文件同一文件夹。 -->
 <style>:root{--ink:#1d1d1f;--muted:#6e6e73;--paper:#f5f5f7;--blue:#0071e3;--yellow:#0071e3;--line:rgba(29,29,31,.1);--ease:cubic-bezier(.22,.68,0,1.01)}
 *{box-sizing:border-box}html{scroll-behavior:auto;scroll-snap-type:none}body{margin:0;background:var(--paper);color:var(--ink);overflow-x:hidden;overscroll-behavior-y:none;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
@@ -427,6 +430,98 @@ body[data-ui-active-page="tianjin-stage"] .chapter-dock button{color:#d1e4f1}
  .site-header nav{white-space:nowrap}
 }
 </style>
+<style>
+/* Touch layout must be readable even if the opening animation never starts. */
+@media (max-width:760px), (pointer:coarse){
+ .opening-animation{display:none!important}
+ .hero-slide{will-change:auto}
+ .hero-slide:nth-child(1){background-image:url("./phone/campus-0.webp")!important}
+ .hero-slide:nth-child(2){background-image:url("./phone/campus-1.webp")!important}
+ .hero-slide:nth-child(3){background-image:url("./phone/campus-2.webp")!important}
+ .hero-slideshow{background:linear-gradient(140deg,#1d3e53,#051421)}
+ .site-header a{touch-action:manipulation}
+ .site-header nav a[aria-current]::after{bottom:5px;width:100%;left:0;transform:none}
+ #intro-stage .intro-viewport,#intro-stage .intro-layer{height:100%;min-height:0}
+ .intro-welcome .scroll-tip{min-height:32px}
+ .carousel-dots button{position:relative}
+ .carousel-dots button:before{content:"";position:absolute;inset:-12px -7px}
+ .carousel-dots{gap:16px}
+ #carouselPause{min-width:46px;min-height:34px}
+ .intro-welcome .carousel-controls{padding-bottom:env(safe-area-inset-bottom,0px)}
+ .hero-slideshow:after{background:linear-gradient(180deg,#03172199 0%,#0317211c 48%,#0313204f 62%,#020d19f0),linear-gradient(90deg,#0313204a,#03132018)}
+ body[data-ui-active-page] .snap-page{height:100dvh!important}
+}
+@media(max-width:680px){
+ body .site-header,body[data-ui-active-page] .site-header{height:62px;padding:0 clamp(10px,3.5vw,20px);gap:clamp(9px,3.3vw,22px)}
+ .site-header nav{margin:0;flex:1;justify-content:space-between;gap:0}
+ .site-header nav a{display:flex;align-items:center;justify-content:center;min-height:45px;font-size:clamp(10px,2.85vw,13px);padding:0;font-weight:600;white-space:nowrap}
+ .site-header nav .rain-link{color:#0e5cb6}
+ .site-header .brand{gap:5px}
+ .site-header .brand img{width:20px;height:24px}
+ .site-header .brand b{font-size:19px}
+ .global-site-notice,body[data-ui-active-page] .global-site-notice{top:62px;height:30px;font-size:10px;letter-spacing:0;padding:0 3.5vw;gap:6px;justify-content:center}
+ .global-site-notice .notice-squares{display:none}
+ .intro-welcome .welcome h1{font-size:clamp(36px,11.7vw,55px)}
+ .intro-welcome .reading-notice{top:107px!important;max-width:46%;left:5vw!important}
+ .intro-welcome .reading-notice small{font-size:10px}
+ .intro-welcome .welcome .eyebrow{font-size:clamp(9px,2.5vw,11px);letter-spacing:.15em}
+ .intro-welcome .author-credit{font-size:clamp(10px,2.8vw,12px);line-height:1.6}
+ .intro-welcome .author-credit span:first-child{font-size:inherit}
+ .intro-welcome .welcome-footer{left:5vw;right:5vw!important;width:90vw}
+ .intro-welcome .scroll-tip{bottom:calc(184px + env(safe-area-inset-bottom,0px))!important}
+ .intro-welcome .welcome-contact{line-height:1.74}
+ .intro-welcome .carousel-controls{bottom:12px!important;left:5vw;gap:0;width:90vw;justify-content:space-between}
+ .intro-welcome .carousel-controls>span{min-width:0}
+ .intro-welcome .welcome-footer .portal-link{font-size:14px}
+ .intro-welcome .welcome h1+p{font-size:clamp(12px,3.45vw,15px);letter-spacing:.062em;max-width:95%}
+ .intro-welcome .welcome h1{letter-spacing:-.04em}
+ .intro-welcome .author-credit{top:105px!important;right:5vw!important}
+ .intro-welcome .welcome-footer{bottom:calc(69px + env(safe-area-inset-bottom,0px))!important}
+ .intro-welcome .welcome-contact{font-size:clamp(10px,2.85vw,12px)}
+
+}
+@media(max-width:360px){
+ .site-header .brand img,.global-site-notice .notice-label{display:none}
+ .site-header .brand b{font-size:17px}
+}
+@media(max-width:680px) and (max-height:712px){
+ #intro-stage .intro-welcome{padding:144px 5vw calc(194px + env(safe-area-inset-bottom,0px))}
+ .intro-welcome .welcome h1+p{margin-top:14px}
+ .intro-welcome .welcome-footer{bottom:calc(55px + env(safe-area-inset-bottom,0px))!important}
+ .intro-welcome .scroll-tip{bottom:calc(144px + env(safe-area-inset-bottom,0px))!important}
+}
+@media (max-height:530px) and (max-width:520px){
+ #intro-stage{overflow:auto!important}
+ #intro-stage .intro-viewport,#intro-stage .intro-layer,#intro-stage .hero-slideshow{min-height:530px}
+}
+@media (max-height:560px) and (min-width:521px) and (pointer:coarse){
+ body .site-header,body[data-ui-active-page] .site-header{height:46px;top:0;gap:3vw;padding:0 4vw}
+ .site-header nav{gap:0;flex:1;justify-content:space-evenly;margin:0}
+ .site-header nav a{display:flex;align-items:center;min-height:44px;letter-spacing:0;padding:0}
+ .site-header .brand img{height:24px;width:23px}
+ .site-header .brand b{font-size:19px}
+ .site-header .brand>span,.header-contact{display:none}
+ .global-site-notice,body[data-ui-active-page] .global-site-notice{top:46px;height:24px;letter-spacing:0;padding:0 4vw;justify-content:center;font-size:10px}
+ .notice-squares{display:none}
+ #intro-stage .intro-welcome{display:block;padding:0}
+ #intro-stage .welcome{position:absolute;left:4vw;top:54%;width:46%;transform:translateY(-50%);text-align:left}
+ #intro-stage .welcome h1{font-size:clamp(29px,5.6vw,46px);letter-spacing:-.04em;white-space:nowrap;line-height:1.15}
+ #intro-stage .welcome .eyebrow{font-size:9px;margin:0 0 8px;letter-spacing:.12em}
+ #intro-stage .welcome h1+p{font-size:11px;line-height:1.5;margin:9px 0 0;max-width:none;letter-spacing:.025em}
+ #intro-stage .author-credit,#intro-stage .reading-notice{top:80px!important;font-size:10px;line-height:1.55;max-width:44%;margin:0}
+ #intro-stage .author-credit span:first-child{font-size:11px}
+ #intro-stage .reading-notice{left:4vw!important}
+ #intro-stage .reading-notice small{font-size:9px}
+ #intro-stage .welcome-footer{left:auto;bottom:11px!important;right:4vw!important;width:41%;text-align:right}
+ #intro-stage .welcome-footer .portal-link{font-size:12px}
+ #intro-stage .welcome-contact{font-size:10px;line-height:1.65;margin:5px 0 0}
+ #intro-stage .scroll-tip{bottom:48px!important;font-size:10px;left:4vw!important}
+ #intro-stage .carousel-controls{bottom:8px!important;left:4vw;width:44%;gap:6px;justify-content:space-between}
+ #intro-stage .carousel-controls>span{min-width:0}
+ .snap-page .page-inner,.snap-page .ui-scroll{padding-top:94px}
+ .ueg-overview{margin-top:90px}
+}
+</style>
 </head>
 <body>
 <aside aria-label="网站声明" class="global-site-notice"><span aria-hidden="true" class="notice-label">ⓘ TAFA NOTICE</span>注意！此网站并非天津美术学院官方网站！<span aria-hidden="true" class="notice-squares">▪ ▪ ▪ ▪ ▪</span></aside><header class="site-header">
@@ -590,7 +685,7 @@ body[data-ui-active-page="tianjin-stage"] .chapter-dock button{color:#d1e4f1}
 <h2>新生报到</h2>
 <p>如果您是新生，请留意学校通知的报道时间，报道地点基本不变，且有上图的一个地方专门给新生报到，您的导员和学长学姐都会在那里给您校园卡并为您登记基本信息，家长可以随您入校并搬生活用品到宿舍</p>
 <a aria-label="查看新生报到照片" class="info-image-link" href="./freshman-report.png" rel="noopener noreferrer" target="_blank">
-<img alt="天津美术学院新生报到地点" src="./freshman-report.png"/>
+<img loading="lazy" decoding="async" alt="天津美术学院新生报到地点" src="./freshman-report.png"/>
 </a>
 </article>
 </div>
@@ -1058,6 +1153,7 @@ body[data-ui-active-page="tianjin-stage"] .chapter-dock button{color:#d1e4f1}
       updateNavigation();
     }
     function startOpening() {
+      if (matchMedia('(max-width: 760px), (pointer: coarse), (prefers-reduced-motion: reduce)').matches) {finishOpening(); return;}
       openingPlaying=true;origins.clear();
       pages.forEach(page=>{page.hidden=page.id!=='intro-stage';page.scrollTop=0;});
       resetFlow();
