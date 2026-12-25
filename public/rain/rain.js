@@ -77,6 +77,24 @@ async function prepare(){
  }
  progress(100);show('loading',false);
 }
+// On desktop WebKit, discarding Unity's offscreen colour targets stalls
+// the GPU queue. WebGL 2 permits ignoring these hints. Leave depth-only,
+// stencil, default framebuffer and all other contexts on their native path.
+function tuneMacWebKit(canvas){
+ if(touch||navigator.vendor!=='Apple Computer, Inc.'||!navigator.userAgent.includes('Macintosh')||
+    !navigator.userAgent.includes('AppleWebKit/')||navigator.userAgent.includes('Mobile/'))return;
+ try{
+  const gl=canvas.getContext('webgl2'),discard=gl?.invalidateFramebuffer;
+  if(typeof discard!=='function'||Object.hasOwn(gl,'invalidateFramebuffer'))return;
+  Object.defineProperty(gl,'invalidateFramebuffer',{configurable:true,writable:true,value:function(target,attachments){
+   if(this===gl&&target===gl.FRAMEBUFFER&&Array.isArray(attachments)&&attachments[0]===gl.COLOR_ATTACHMENT0&&
+      (attachments.length===1||(attachments.length===2&&attachments[1]===gl.DEPTH_ATTACHMENT)))return;
+   return discard.apply(this,arguments);
+  }});
+ }catch{
+  // Contexts that disallow an instance override can still run unchanged.
+ }
+}
 function boot(){
  if(ready)return Promise.resolve();
  if(loading)return loading;
@@ -103,6 +121,7 @@ function boot(){
   const engine=window.createUnityInstance(track,{...paths,companyName:'Rainline',productName:'Rainline',productVersion:'14.0',devicePixelRatio:1,matchWebGLToCanvasSize:false,
    showBanner:(m,t)=>{if(t==='error'){console.error(m);abortLoad(Error('bootstrap'))}}},v=>{if(v>.89&&pct>85){progress(Math.max(pct,v*96));txt('loadText','准备车辆与场景')}});
   game=await Promise.race([engine,rejected]);
+  tuneMacWebKit(track);
   }finally{clearTimeout(watch)}
   await new Promise((ok,fail)=>{
    let since=performance.now();
