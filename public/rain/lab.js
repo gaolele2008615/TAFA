@@ -36,8 +36,8 @@ export function testBay(active,close){
   $('strike').textContent=busy?(freeze?'继续':'暂停'):'C　撞击';
   $('strikeCount').textContent='撞击 '+a[72]+' 次　脱落 '+a[68]+' 件　玻璃碎裂 '+a[69]+' 块';
   const depth=a[80+target];
-  $('partState').textContent=(['前保险杠','后保险杠'][target]||parts[target])+'　'+(depth>=.91?'脱落':depth>.40?'变形':depth>.0?'擦伤':busy?'准备撞击':'完好')+
-    (target>=2&&depth>=.55?' · 车窗碎裂':target===0&&a[77]>.066?(a[107]?' · 前挡破裂':' · 前挡开裂'):target===1&&a[78]>.081?(a[78]>=.77?' · 后挡碎裂':' · 后挡开裂'):'');
+  $('partState').textContent=(['前保险杠','后保险杠'][target]||parts[target])+'　'+(depth>=.985?'脱落':depth>.74?"半脱垂":depth>.40?'变形':depth>.0?'擦伤':busy?'准备撞击':'完好')+
+    (target>=2&&depth>=.55?' · 车窗碎裂':target===0&&a[77]>.066?(a[107]?' · 前挡夹层白化':' · 前挡开裂'):target===1&&a[78]>.081?(a[78]>=.77?' · 后挡碎裂':' · 后挡开裂'):'');
  }
  function key(e){
   if(!['Escape','Backspace','KeyH','KeyR','KeyC','KeyV','KeyQ','Enter','Space','Digit1','Digit2','Digit3','Tab','ArrowRight','ArrowLeft'].includes(e.code))return;

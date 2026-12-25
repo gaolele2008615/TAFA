@@ -26,7 +26,7 @@ export function mix(a,off){
  const t=ctx.currentTime;if(t-lastTime<.024)return;lastTime=t;
  const tune=(p,v,r=.032)=>p.setTargetAtTime(v,t,r);
  const v=Math.abs(a[3])/32,r=a[17];
- tune(gain.gain,off?0:.72);
+ tune(gain.gain,off?0:.72);contactSound(a,t);if(a[31]===6){for(const n of [air,engine,road,scrape,wiper,whistle])tune(n.amp,0);return}
  tune(rev,19.6+117.4*r);tune(engine.hz,780+1700*r);
  tune(engine.amp,(a[55]===1||a[55]===3)?0:.09+.102*a[25]+.073*r);
  tune(air.amp,.017*a[23]+.045*v+.025*a[29]);tune(road.amp,.14+.41*v+.27*a[28]);
@@ -36,4 +36,28 @@ export function mix(a,off){
   thump.amp.cancelScheduledValues(t);thump.amp.setValueAtTime(a[10]>lastHit?1.25:.31,t);tune(thump.amp,0,a[10]>lastHit?.12:.042);
  }
  lastGear=a[18];lastHit=a[10];
+}
+let collision=0,clank=0;
+function contactSound(a,t){
+ const strike=collision!==a[121],bounce=clank!==a[123];
+ collision=a[121];clank=a[123];
+ if(!strike&&!bounce)return;
+ function layer(hz,end,level,span,delay,noiseBand){
+  const start=t+delay,g=ctx.createGain(),s=noiseBand?ctx.createBufferSource():ctx.createOscillator();
+  let tap=s;
+  if(noiseBand){
+   const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=hz;f.Q.value=noiseBand;
+   s.buffer=noise;s.connect(f);tap=f;
+  }else{
+   s.frequency.setValueAtTime(hz,start);s.frequency.exponentialRampToValueAtTime(end,start+span);
+  }
+  tap.connect(g);g.connect(gain);g.gain.setValueAtTime(.0001,start);g.gain.linearRampToValueAtTime(level,start+.003);
+  g.gain.exponentialRampToValueAtTime(.0001,start+span);s.start(start);s.stop(start+span+.01);
+ }
+ if(strike&&a[122]>.05){
+  const k=a[122];layer(119,29,.8*k,.36,0);layer(810,0,1.6*k,.51,.006,1.2);
+  layer(922,308,.18*k,.44,.022);layer(1362,841,.12*k,.26,.039);
+  if(a[69]&&k>.47)for(let j=0;j<5;j++)layer(4900+810*j,0,.54*k,.26,j*.036,2.3);
+ }
+ if(bounce){layer(273,94,.24,.18,0);layer(1320,0,.48,.16,.009,1.3)}
 }

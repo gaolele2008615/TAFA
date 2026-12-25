@@ -22,7 +22,7 @@ dialog{background:#0d1a1ef7;color:white;border:var(--border);border-radius:9px;m
 :root{--edge:clamp(29px,3.55vw,96px);--glass:#142733e8;--gold:#ffcb49;--border:1px solid #cee7ee29}
 body{background:#09131b;font-family:Meter,"PingFang SC","Microsoft YaHei",sans-serif}
 button,input{border-radius:3px}button:focus-visible{outline:2px solid var(--gold)}
-#lobby{--image:url(look3.jpg);background:#08141d;overflow:auto;display:flex;flex-direction:column;padding:0 var(--edge);isolation:isolate;touch-action:pan-y}
+#lobby{--image:url(clear3.jpg);background:#08141d;overflow:auto;display:flex;flex-direction:column;padding:0 var(--edge);isolation:isolate;touch-action:pan-y}
 #lobby:before,#lobby:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
 #lobby:before{background:var(--image) center 25% / cover no-repeat;bottom:5vh}
 #lobby:after{background:linear-gradient(90deg,#07131cfa 0%,#08151fe8 20%,#0710169c 31%,transparent 53%),linear-gradient(180deg,#060f199d,transparent 20%,transparent 50%,#061119eb 78%,#061119 97%)}
@@ -261,3 +261,11 @@ body.inReview #track{cursor:grab}
  #driverStatus{width:148px}#slip{gap:5px;padding:5px 6px}#slip strong{font-size:19px}
  #review button{font-size:11px;padding:3px 4px}
 }
+#guide{padding:0;max-height:85vh;max-height:85dvh;overflow:hidden}
+#guide form{display:flex;flex-direction:column;max-height:calc(85vh - 3px);max-height:calc(85dvh - 3px);padding:clamp(10px,3vh,24px) clamp(14px,4vw,26px)}
+#guide h2{flex:none;font-size:clamp(19px,4vh,28px);margin:0 0 10px}
+#guide .manual{overflow-y:auto;min-height:0;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:6px;border-block:var(--border);touch-action:pan-y}
+#guide .primary{flex:none;margin-top:12px;height:clamp(36px,6vh,48px)}
+#guide dl{column-gap:14px;grid-template-columns:max-content 1fr}
+@media (max-width:420px){#guide dl{grid-template-columns:1fr;row-gap:4px}#guide dd{margin-bottom:10px}}
+@media (orientation:landscape){body:not(.touch) #track,body:not(.touch) #lobby,body:not(.touch) #hud{width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none;max-height:none;aspect-ratio:auto}}

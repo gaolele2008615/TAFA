@@ -61,7 +61,7 @@ function fit(){
  const height=Math.max(1,Math.round(width*innerHeight/innerWidth));
  if(track.width!==width||track.height!==height){track.width=width;track.height=height}
 }
-window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);fit();
+new ResizeObserver(fit).observe(document.documentElement);window.addEventListener('pageshow',fit);window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);fit();
 function progress(n){$('amount').textContent=Math.round(n)+'%';$('loading').querySelector('progress').value=n;}
 function status(s){txt('status',s)}
 async function prepare(){
@@ -278,7 +278,7 @@ click('testCar',openLab);
 click('testDrive',()=>{
  if(mode!==6||frame[73]||!frame[86])return;
  wanted=1;setMode(1);carryDamage=serial;
- notice(frame[107]?(setup.rain===3?'前挡破裂 · 切换雨天查看进水效果':'前挡破裂 · 雨水进入车内'):'试驾中 · 已保留车损');
+ notice(frame[107]?'前挡夹层白化 · 注意视野':'试驾中 · 已保留车损');
 });
 function openView(){if(!room&&!mode&&!wanted&&!$('guide').open)launch(5)}
 click('inspect',openView);
@@ -352,7 +352,8 @@ click('keepDriving',()=>{pulse|=256});
 click('damageNote',()=>{if(!room&&(mode===1||mode===4))pulse|=256});
 click('camera',()=>handle('Tab'));click('weather',cycleRain);click('raceRain',cycleRain);click('exit',leave);click('pause',pause);click('out',()=>home());
 click('quality',switchQuality);click('sound',()=>{unlock();muted=!muted;$('sound').classList.toggle('off',muted);if(muted)silence()});
-click('help',()=>$('guide').showModal());click('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('浏览器暂不支持全屏')}});
+function guide(){ $('guide').showModal();$('guide').querySelector('.manual').scrollTop=0 }
+click('help',guide);window.addEventListener('keydown',e=>{if(e.key==='?'&&!mode&&!wanted&&!$('guide').open&&e.target.tagName!=='INPUT'){e.preventDefault();guide()}});click('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('浏览器暂不支持全屏')}});
 if(!document.fullscreenEnabled)show('full',false);
 $('join').onsubmit=e=>{e.preventDefault();setupRoom(true)};
 try{$('name').value=localStorage.getItem('rain.name')||''}catch{}
@@ -369,15 +370,15 @@ function damageLabel(a) {
  let change=0;
  for(let i=0;i<6;i++){
   const depth=a[80+i],delta=depth-lastPanels[i];
-  const score=delta+(depth>=.91&&lastPanels[i]<.91?1:0);
+  const score=delta+(depth>=.985&&lastPanels[i]<.985?1:0);
   if(score>change){impactPart=i;change=score}
   lastPanels[i]=depth;
  }
  const level=a[80+impactPart];
- return impactPart<0?'车身受损':partTitles[impactPart]+(level>=.91?'脱落':level>.4?'变形':'擦伤');
+ return impactPart<0?'车身受损':partTitles[impactPart]+(level>=.985?'脱落':level>.74?"半脱垂":level>.4?'变形':'擦伤');
 }
 function damageSummary(a){
- const glass=a[107]&&a[69]===1?'前挡破裂':a[69]?'玻璃碎裂 '+a[69]+' 块':a[77]>.066?'前挡开裂':a[78]>.081?'后挡开裂':'';
+ const glass=a[107]&&a[69]===1?'前挡夹层白化':a[69]?'玻璃碎裂 '+a[69]+' 块':a[77]>.066?'前挡开裂':a[78]>.081?'后挡开裂':'';
  const pieces=a[68]?'脱落 '+a[68]+' 件':'';
  return [pieces,glass].filter(Boolean).join(' · ')||'部件仍在车上';
 }
@@ -430,7 +431,7 @@ window.rainDrive={
  },
  write(a){
   frame.set(a);if(a[30]!==serial||!mode||mode===5)return;
-  if(mode===6){if(a[88])lab.paint(a);return}
+  if(mode===6){mix(a,muted||document.hidden||!!a[74]);if(a[88])lab.paint(a);return}
   showReview(a[93]>.5);
   if(reviewing){
    txt('inspectAlone',a[88]===2?'J　返回现场':'J　单看车身');

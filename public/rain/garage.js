@@ -89,7 +89,7 @@ export function paint(){
  const {car,course}=setup;
  for(const [id,k] of labels)for(const item of $(id).children)item.setAttribute('aria-pressed',Number(item.dataset.index)===setup[k]?'true':'false');
  const [title,trait,power,mass,base]=specs[car];
- $('lobby').style.setProperty('--image','url(look'+car+'.jpg)');
+ $('lobby').style.setProperty('--image','url('+(setup.rain===3?'clear':'look')+car+'.jpg)');
  $('edition').textContent=title;$('trait').textContent=trait;
  $('power').textContent=power+' kW';$('mass').textContent=mass+' kg';$('wheelbase').textContent=base+' mm';
  $('condition').textContent=details[course];
