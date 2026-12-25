@@ -31,14 +31,16 @@ export class Room{
   try{w=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/rain')}
   catch{this.retryLater(swap);return}
   this.next=w;
-  const watchdog=setTimeout(()=>{if(this.next===w){this.next=null;w.close();this.retryLater(this.current)}},10000);
-  let sentAt=time(),sentReady=false;
+  const expired=()=>{if(this.next===w){this.next=null;w.close();this.retryLater(this.current)}};
+  let watchdog=setTimeout(expired,10000);
+  let sentAt=time(),sentReady=false,offer=null;
   w.onopen=()=>{
    if(w!==this.next||this.closing){w.close();return}
    sentAt=time();
-   const hello=this.token?{t:'join',code:this.code,token:this.token,loaded:this.params.loaded,swap,ack:this.ack,round:this.state?.round}:this.params;
+   const hello=this.token?{t:'join',code:this.code,token:this.token,loaded:this.params.loaded,swap,handoff:1,ack:this.ack,round:this.state?.round}:this.params;
    sentReady=!!hello.loaded;
-   w.send(JSON.stringify({...hello,version:3,maps:9}));
+   const target=swap&&time()<this.gatherUntil?this.destination:undefined;
+   w.send(JSON.stringify({...hello,version:3,maps:9,group:1,target}));
   };
   w.onmessage=e=>{
    if(this.closing||w!==this.ws&&w!==this.next)return;
@@ -49,9 +51,34 @@ export class Room{
      if(this.current||m.code==='missing'&&(this.token||this.tries<4)||m.code==='busy'&&this.tries<2){w.close();return}
      this.fail(message[m.code]||'进入失败');return;
     }
+    if(m.t==='candidate'){
+     if(!swap||!this.current||w.to){w.close();return}
+     w.to=m.to;
+     clearTimeout(watchdog);watchdog=setTimeout(expired,16000);
+     if(!this.send({t:'candidate',to:m.to,ref:m.ref}))w.close();
+     return;
+    }
+    if(m.t==='prepared'&&m.id===w.checkpoint){
+     w.prepared=m.id;
+     if(!this.send({t:'approved',id:m.id}))w.close();
+     return;
+    }
+    if(m.t==='moved'&&w.prepared&&m.id===w.prepared){
+     m={...m,t:'welcome',token:this.token,code:this.code,id:this.id};
+    }
+    if(m.t==='welcome'&&m.pending===1){
+     if(!swap||offer||this.id!==m.id||this.code!==m.code||this.token!==m.token){w.close();return}
+     // Receiving an offer proves the new downlink works. Keep the old
+     // link serving the driver until the server accepts this confirmation.
+     offer=m;sentReady=!!this.params.loaded;
+     w.send(JSON.stringify({t:'activate',round:this.state?.round,ack:this.ack,loaded:sentReady}));
+     return;
+    }
+    if(m.t==='active'&&offer){m={...offer,now:m.now};offer=null}
     if(m.t!=='welcome')return;
     clearTimeout(watchdog);clearTimeout(this.retry);clearTimeout(this.renew);clearTimeout(this.notice);
     const old=this.ws,first=!this.token,paused=this.notified;
+    this.destination=null;this.gatherUntil=0;
     this.current=true;this.ws=w;this.next=null;this.last=arrived;this.downSince=0;this.notified=false;
     if(old&&old!==w)old.close();
     this.id=m.id;this.token=m.token;this.code=m.code;this.tries=0;
@@ -67,6 +94,33 @@ export class Room{
     this.pulse();return;
    }
    this.last=arrived;
+   // A different worker has no active copy of this room. All online
+   // players keep driving here until their target sockets are ready.
+   if(m.t==='gather'){
+    this.destination=m.to;this.gatherUntil=arrived+11900;
+    clearTimeout(this.retry);
+    if(this.next?.to&&this.next.to!==m.to)this.next.close();
+    if(!this.next)this.dial(true);
+    return;
+   }
+   if(m.t==='cancelMove'){
+    if(this.destination===m.to){this.destination=null;this.gatherUntil=0}
+    if(this.next?.to===m.to)this.next.close();
+    return;
+   }
+   if(m.t==='checkpoint'){
+    if(this.next?.readyState===1&&this.next.to===m.to){
+     this.next.checkpoint=m.id;
+     this.next.send(JSON.stringify({t:'claim',id:m.id}));
+    }
+    return;
+   }
+   if(m.t==='commitMove'){
+    if(this.next?.readyState===1&&this.next.prepared===m.id){
+     this.next.send(JSON.stringify({t:'go',id:m.id,grant:m.grant}));
+    }
+    return;
+   }
    if(m.t==='error'){this.event('info',message[m.code]||'请稍后重试');return}
    if(m.t==='pong'){
     const dt=arrived-m.echo;if(dt<0||dt>5000)return;
@@ -110,9 +164,16 @@ export class Room{
   w.onclose=e=>{
    clearTimeout(watchdog);
    if(this.closing)return;
-   if(w===this.next){this.next=null;this.retryLater(this.current);return}
+   if(w===this.next){
+    if(w.checkpoint&&this.current&&this.destination===w.to)this.send({t:'decline',id:w.checkpoint});
+    this.next=null;this.retryLater(this.current);return
+   }
    if(w!==this.ws)return;
    this.ws=null;this.current=false;this.downSince=time();
+   // Failed background attempts must never penalise the first recovery
+   // when the live socket really goes away.
+   this.tries=0;this.destination=null;this.gatherUntil=0;clearTimeout(this.retry);
+   if(this.next?.to&&!this.next.prepared)this.next.close();
    clearTimeout(this.renew);clearInterval(this.heartbeat);
    if(e.code===4008||e.code===4009){
     this.fail(e.code===4009?'房间长时间无人驾驶，已结束':'此座位已在其他窗口连接');return;
@@ -150,7 +211,8 @@ export class Room{
    this.fail(this.token?'网络中断过久，车位已释放':'未能连上房间，请检查网络后重试');return;
   }
   const n=this.tries=Math.min(this.tries+1,10);
-  const ms=swap?Math.min(6500,1100*n):Math.min(3900,150*1.72**(n-1));
+  const finding=swap&&this.destination&&time()<this.gatherUntil;
+  const ms=finding?Math.min(1180,360*n):swap?Math.min(6500,1100*n):Math.min(3900,150*1.72**(n-1));
   const delay=ms*(.8+.4*Math.random());
   if(swap)this.swapAfter=time()+delay;
   clearTimeout(this.retry);this.retry=setTimeout(()=>this.dial(!!this.current),delay);
