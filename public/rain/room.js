@@ -7,7 +7,11 @@ export class Room{
   this.event=event;this.id=-1;this.state=null;this.tracks=new Map();this.contacts=[];
   this.offset=0;this.best=Infinity;this.rtt=140;this.jitter=0;this.tries=this.ack=this.seen=0;
   this.wake=()=>{if(!document.hidden&&!this.closing){
-   if(this.current)this.pulse();else if(!this.next){clearTimeout(this.retry);this.dial(false)}
+   if(this.current){
+    // An inactive tab may have parked the callback queue. Allow a fresh
+    // foreground echo without delaying recovery of a silent downlink.
+    this.unanswered=null;this.pulse();
+   }else if(!this.next){clearTimeout(this.retry);this.dial(false)}
   }};
   window.addEventListener('online',this.wake);document.addEventListener('visibilitychange',this.wake);
  }
@@ -57,7 +61,7 @@ export class Room{
     else if(paused)this.event('info','已回到原车位');
     // Loading may finish on the old socket while the replacement is in flight.
     if(!sentReady&&this.params.loaded)this.send({t:'ready'});
-    this.probed=-Infinity;this.swapAfter=0;
+    this.probed=-Infinity;this.swapAfter=0;this.unanswered=null;
     clearInterval(this.heartbeat);this.heartbeat=setInterval(()=>this.pulse(false),650);
     this.renew=setTimeout(()=>this.dial(true),clamp(m.renew||249000,120000,268000));
     this.pulse();return;
@@ -66,6 +70,7 @@ export class Room{
    if(m.t==='error'){this.event('info',message[m.code]||'请稍后重试');return}
    if(m.t==='pong'){
     const dt=arrived-m.echo;if(dt<0||dt>5000)return;
+    if(this.unanswered!=null&&m.echo>=this.unanswered)this.unanswered=null;
     const first=!isFinite(this.best);
     this.jitter=first?0:.8*this.jitter+.2*Math.abs(dt-this.rtt);
     this.rtt=first?dt:.78*this.rtt+.22*dt;
@@ -125,9 +130,16 @@ export class Room{
   // An open TCP socket may silently stop delivering frames. Probe it early
   // during a race. Keep the normal ping budget when cars are moving.
   const silent=driving?clamp(2150+3*this.rtt+4*this.jitter,2750,7400):9000;
-  if(age>silent&&!this.next&&now>=this.swapAfter)this.dial(true);
+  // In a one-way failure remote positions still arrive, yet our
+  // controls and impacts never reach the room. A successful write
+  // does not prove delivery. Keep the oldest unanswered probe until
+  // an echo on this very socket confirms the return path.
+  const noReturn=driving&&this.unanswered!=null&&
+    now-this.unanswered>clamp(3040+4*this.rtt+5*this.jitter,3250,11000);
+  if((age>silent||noReturn)&&!this.next&&now>=this.swapAfter)this.dial(true);
   if(age>23500&&this.ws){this.ws.close();return}
-  if(force||now-this.probed>=(driving&&age>=1050?1150:3100)){
+  if(force||now-this.probed>=(driving?(age>=1050||this.unanswered!=null?1150:1850):3100)){
+   if(this.unanswered==null)this.unanswered=now;
    if(this.send({t:'ping',echo:now}))this.probed=now;
   }
  }

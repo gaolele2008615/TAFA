@@ -26,10 +26,12 @@ export function setNight(v){
 // A shared route opens in the garage. The choice is only saved if the player
 // changes a setting or starts a drive. A room invitation takes precedence.
 const tripOrder=[5,6,7,8,0,1,2,3,4];
-const openTrip=new URL(location.href).searchParams.get('route');
+const query=new URLSearchParams(location.search),openTrip=query.get('route');
 const shared=['canyon','coast','lantern','deep'].indexOf(openTrip);
 if(shared>=0&&!location.hash){
- setup.course=5+shared;setup.rain=shared===2?1:3;setNight(shared===2);
+ setup.course=5+shared;
+ setup.rain=query.get('weather')==='heavy'?2:shared===2?1:3;
+ setNight(shared===2);
 }
 const labels=[
  ['vehicles','car',['拉力赛车','小米 SU7','SU7 Max','保时捷 911','911 GTS'],[0,1,3,2,4]],

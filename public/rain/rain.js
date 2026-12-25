@@ -83,7 +83,7 @@ function boot(){
  show('loading',true);show('cancelLoad',!room);progress(1);
  loading=(async()=>{
   const {loader,streams,release,...paths}=await manifest();
-  if(release!==13||!streams)throw Error('version');
+  if(release!==14||!streams)throw Error('version');
   if(!window.WebAssembly||!window.WebGL2RenderingContext)throw Error('webgl');
   let pct=1,abortLoad,watch;
   const rearm=()=>{
@@ -100,7 +100,7 @@ function boot(){
   },room||touch?2:3);
   await script(loader);
   rearm();try{
-  const engine=window.createUnityInstance(track,{...paths,companyName:'Rainline',productName:'Rainline',productVersion:'13.0',devicePixelRatio:1,matchWebGLToCanvasSize:false,
+  const engine=window.createUnityInstance(track,{...paths,companyName:'Rainline',productName:'Rainline',productVersion:'14.0',devicePixelRatio:1,matchWebGLToCanvasSize:false,
    showBanner:(m,t)=>{if(t==='error'){console.error(m);abortLoad(Error('bootstrap'))}}},v=>{if(v>.89&&pct>85){progress(Math.max(pct,v*96));txt('loadText','准备车辆与场景')}});
   game=await Promise.race([engine,rejected]);
   }finally{clearTimeout(watch)}
@@ -114,7 +114,18 @@ function boot(){
 async function launch(m){
  unlock();wanted=m;remember();show('home',false);status('');
  if(!ready){show('loading',true);show('cancelLoad',true)}
- try{await prepare();if(wanted===m&&!room){setMode(m);notice(touch?(m===4?'赛道演示 · 点油门亲自驾驶':'按住油门起步，按住刹车可倒车'):m===4?'赛道演示 · 按 R 亲自驾驶':'按 W 起步　·　Tab 切换视角')}}
+ try{
+  await prepare();
+  if(wanted===m&&!room){
+   setMode(m);
+   // A shared cockpit link is opt-in. Never move a driver or an invited
+   // player without their initial choice to start solo or watch the demo.
+   const shared=new URLSearchParams(location.search);
+   if((m===1||m===4)&&!location.hash&&frame[15]===1&&scene.course===8&&
+      shared.get('route')==='deep'&&shared.get('view')==='driver')pulse|=1;
+   notice(touch?(m===4?'赛道演示 · 点油门亲自驾驶':'按住油门起步，按住刹车可倒车'):m===4?'赛道演示 · 按 R 亲自驾驶':'按 W 起步　·　Tab 切换视角')
+  }
+ }
  catch(e){console.error(e);home('载入失败，请刷新网页并确认浏览器支持 WebGL 2。')}
 }
 function setupRoom(join){
