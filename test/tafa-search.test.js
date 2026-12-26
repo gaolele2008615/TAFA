@@ -1,26 +1,45 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {plan,lookup} from '../lib/tafa-search.js'
-const query=(...parts)=>plan(parts.map(content=>({content})))
-test('retain the subject and allow public search beyond the school domain',()=>{
- for(const q of ['天津美术学院的邮政编码是多少','天津市美术学院的邮政编码是什么','天美邮编']){
-  const [site,web]=query(q)
-  assert.match(site,/site:tjarts.edu.cn.*邮编/)
-  assert.equal(web,'天津美术学院 邮编')
+import {requestOptions,displayResult} from '../lib/tafa-search.js'
+import chat from '../api/chat.js'
+test('all four modes retain high safety, no arbitrary URL reader',()=>{
+ for(const search of [true,false])for(const deep of [true,false]){
+  const o=requestOptions(search,deep)
+  assert.equal(o.safety_check.level,'high')
+  assert.deepEqual(o.tools,search?[{type:'deepseek_web_search'}]:undefined)
+  assert.equal(o.thinking.type,deep?'enabled':'disabled')
  }
- assert.match(query('天美图书馆的闭馆时间')[1],/图书馆的闭馆时间/)
- assert.match(query('南苑的邮编是多少','答复','那北苑呢')[1],/邮编.*志成路/)
- assert.deepEqual(query('中央美术学院的邮编'),['中央美术学院的邮编'])
- assert.deepEqual(query('我的私人地址是什么'),[])
 })
-test('read long summaries, deduplicate and promote relevant results beyond rank three',async()=>{
- const rows=Array.from({length:7},(_,i)=>({url:'https://www.tjarts.edu.cn/'+i,title:'校园资讯',snippet:'学校公告',summary:i===6?'校史馆位置在天纬路校区。':'校园介绍'}))
- const r=await lookup(query('天美校史馆位置'),async()=>({results:rows}),()=>false)
- assert.equal(r.results.length,1)
- assert.match(r.results[0].snippet,/天纬路/)
+test('match Unicode citations to unique sources, keep internal pages separate',()=>{
+ const url='https://www.tjarts.edu.cn/xxgk1/xqpmt.htm'
+ const ref={url_citation:{url,end_index:3}}
+ const msg={content:'🎨天美。〔站内3〕[99]',annotations:[ref,ref],server_tool_calls:[{calls:[{status:'completed',sources:[{url,title:'地图'},{url:'https://example.org/',title:'更多'},{url:'http://localhost'},{url:'https://127.0.0.1/'}]}]}]}
+ const r=displayResult(msg,true,()=>false,22)
+ assert.equal(r.answer,'🎨天美[1]。〔3〕')
+ assert.equal(r.sources.length,2)
+ assert.equal(r.cited,1)
+ assert.equal(r.sources[0].link,url)
+ assert.equal(r.sources[1].link,null)
+ assert.equal(displayResult(msg,false,()=>false,22).sources.length,0)
+ assert.equal(displayResult({content:'你好'},true,()=>false,22).state,'本轮未联网')
 })
-test('handle unavailable search without pretending success',async()=>{
- const r=await lookup(query('天美邮编'),async()=>{throw Error()},()=>false)
- assert.equal(r.state,'搜索失败')
- assert.equal(r.results.length,0)
+test('private requests never leave the service, moderation refusal never retries',async()=>{
+ const original=global.fetch
+ process.env.DEEPSEEK_API_KEY='test-only'
+ let calls=0
+ try{
+ global.fetch=async(url,o)=>{
+  calls++;assert.equal(url,'https://api.deepseek.com/chat/completions')
+  assert.equal(JSON.parse(o.body).safety_check.level,'high')
+  return {ok:true,json:async()=>({choices:[{finish_reason:'content_filter',message:{content:'rejected'}}]})}
+ }
+ for(const [question,code] of [['作者微信',400],['https://example.org/',400],['我的学号',400],['查看 example.com',400],['天美校区邮政编码',422]]){
+  const req={method:'POST',headers:{host:'ilovetafa.cn',origin:'https://ilovetafa.cn','content-type':'application/json'},body:{messages:[{role:'user',content:question}]}}
+  const res={setHeader(){},on(){},end(s){this.text=s}}
+  await chat(req,res)
+  assert.equal(res.statusCode,code)
+  assert(!res.text.includes('rejected'))
+ }
+ assert.equal(calls,1)
+ }finally{global.fetch=original}
 })

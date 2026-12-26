@@ -27,9 +27,9 @@ ${['北苑的一元早餐怎么吃？','历史建筑保护工程在哪个校区�
 <div id="log" role="log" aria-live="polite"></div>
 </main>
 <footer><div class="modes">
-<button id="search" aria-pressed="true">${icon('M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20')}联网搜索</button>
+<button id="search" aria-pressed="true">${icon('M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20')}智能搜索</button>
 <button id="deep" aria-pressed="true">${icon('M9 18C9 15 5 15 5 9a7 7 0 0 1 14 0c0 6-4 6-4 9zM10 22h4M12 18v-7m-3-2 3 2 3-2')}深度思考</button></div><form><textarea rows="1" maxlength="1600" placeholder="输入你的问题…" aria-label="输入你的问题"></textarea><button id="send" aria-label="发送" disabled>${arrow}</button></form>
-<small>问题交由 DeepSeek 处理，请勿输入隐私信息</small></footer>
+<small>AI 生成 · 对话由 DeepSeek 处理，请勿输入隐私</small></footer>
 </section>`
 const $=s=>root.querySelector(s),panel=$('#panel'),open=$('#open'),input=$('textarea'),send=$('#send'),main=$('main'),log=$('#log')
 let history=[],active=null
@@ -161,7 +161,7 @@ async function ask(value){
  $('#welcome').hidden=true;input.value='';update()
  bubble('user',q)
  const search=enabled('#search'),deep=enabled('#deep')
- const reply=bubble('answer',search&&deep?'正在检索资料并深入思考…':search?'正在检索资料…':deep?'正在深入思考…':'正在回答…')
+ const reply=bubble('answer',search&&deep?'正在深入思考，按需联网核实…':search?'正在判断是否需要联网…':deep?'正在深入思考…':'正在回答…')
  reply.classList.add('pending')
  const user={role:'user',content:q}
  let messages=[...history.slice(-10),user]
@@ -180,7 +180,7 @@ async function ask(value){
   if(data.limited)reply.append('（达到单次回复上限，可输入“继续”）')
   const info=document.createElement('details')
   const summary=document.createElement('summary')
-  summary.textContent=[data.sources.length?'联网检索 · '+data.sources.length+' 条资料':'联网搜索 · '+data.state,data.deep?'深度思考':'快速回答'].join('  /  ')
+  summary.textContent=[data.sources.length?'检索 '+data.sources.length+' 个网页'+(data.cited?' · 引用 '+data.cited+' 个':''):data.state==='已关闭'?'联网已关闭':data.state,data.deep?'深度思考':'快速回答'].join('  /  ')
   info.append(summary)
   if(!data.sources.length)summary.style.listStyle='none'
   data.sources.forEach(({title,domain,link},i)=>{
@@ -191,7 +191,7 @@ async function ask(value){
      item.href=u.href;item.target='_blank';item.rel='noopener noreferrer'
     }
    }
-   item.textContent='['+(i+1)+'] '+title+' · '+domain
+   item.textContent=(i<(data.cited??data.sources.length)?'['+(i+1)+'] ':'参考 · ')+title+' · '+domain
    info.append(item)
   })
   reply.append(info)
