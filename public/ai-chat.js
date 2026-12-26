@@ -6,7 +6,7 @@ new MutationObserver(syncOpening).observe(document.documentElement,{attributes:t
 const icon=(path)=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg>'
 const star='<svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="8" fill="#b6342d"/><g fill="none" stroke="#fff8ed" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M6 13L18 6l12 7H6zm3 4h18M11 18v8m7-8v8m7-8v8M7 29h22"/></g></svg>'
 const arrow=icon('M12 20V4M5 11l7-7 7 7')
-root.innerHTML=`<link rel="stylesheet" href="./ai-chat.css?v=3">
+root.innerHTML=`<link rel="stylesheet" href="./ai-chat.css?v=4">
 <button id="open" aria-label="问问天美小印" aria-expanded="false" aria-controls="panel">${star}<span>问问天美小印</span></button>
 <section id="panel" role="dialog" aria-label="天美小印 助手" hidden>
 <header><span class="seal">${star}</span><div><strong>天美小印</strong><small>DeepSeek · 非官方助手</small></div>
@@ -35,6 +35,59 @@ const $=s=>root.querySelector(s),panel=$('#panel'),open=$('#open'),input=$('text
 let history=[],active=null
 let expanded=false, motion
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+// Use fractions of the available travel so both sizes fit after a resize.
+const positionKey='tafa-yin.position.v1'
+let position=null, drag=null, suppressClick=false
+try{
+ const saved=JSON.parse(localStorage.getItem(positionKey))
+ if(saved&&[saved.x,saved.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1))position=saved
+}catch{}
+function bounds(){
+ const css=getComputedStyle(host)
+ const inset=edge=>Math.max(12,parseFloat(css.getPropertyValue('--safe-'+edge))||0)
+ const left=inset('left'),top=inset('top')
+ return {left,top,w:Math.max(0,innerWidth-host.offsetWidth-left-inset('right')),
+  h:Math.max(0,innerHeight-host.offsetHeight-top-inset('bottom'))}
+}
+function place(b=bounds()){
+ if(!position||host.hidden)return
+ Object.assign(host.style,{right:'auto',bottom:'auto',left:Math.round(b.left+b.w*position.x)+'px',top:Math.round(b.top+b.h*position.y)+'px'})
+ panel.style.transformOrigin=100*position.x+'% '+100*position.y+'%'
+}
+const clamp=n=>Math.min(1,Math.max(0,n))
+function down(e){
+ if(!e.isPrimary||e.button!==0||drag||e.target.closest('#close,#reset'))return
+ suppressClick=false
+ const box=host.getBoundingClientRect()
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:box.left,top:box.top,moved:false}
+ e.currentTarget.setPointerCapture(e.pointerId)
+}
+function move(e){
+ if(!drag||drag.id!==e.pointerId)return
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+ if(!drag.moved&&Math.hypot(dx,dy)<6)return
+ drag.moved=true
+ host.toggleAttribute('data-dragging',true)
+ const b=bounds()
+ position={x:b.w?clamp((drag.left+dx-b.left)/b.w):(position?.x??1),
+           y:b.h?clamp((drag.top+dy-b.top)/b.h):(position?.y??1)}
+ place(b)
+}
+function end(e){
+ if(!drag||drag.id!==e.pointerId)return
+ suppressClick=drag.moved
+ drag=null
+ host.removeAttribute('data-dragging')
+ if(suppressClick)try{localStorage.setItem(positionKey,JSON.stringify(position))}catch{}
+}
+for(const handle of [open,$('header')]){
+ handle.addEventListener('pointerdown',down)
+ handle.addEventListener('pointermove',move)
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,end)
+}
+open.title='点击提问，拖动调整位置'
+new ResizeObserver(()=>place()).observe(host)
+window.addEventListener('resize',()=>place())
 function toggle(show,restore=true){
  if(show===expanded)return
  expanded=show
@@ -42,14 +95,14 @@ function toggle(show,restore=true){
  open.setAttribute('aria-expanded',String(show))
  const frames=[{opacity:0,transform:'translateY(16px) scale(.94)'},{opacity:1,transform:'translateY(0) scale(1)'}]
  if(show){
-  open.hidden=true;panel.hidden=false;panel.inert=false
+  open.hidden=true;panel.hidden=false;panel.inert=false;place()
   if(innerWidth>600)input.focus({preventScroll:true})
   else $('#close').focus({preventScroll:true})
  }else panel.inert=true
  motion=panel.animate(show?frames:frames.reverse(),{duration:reduced.matches?0:show?310:195,easing:show?'cubic-bezier(.18,.83,.25,1)':'cubic-bezier(.45,0,.75,.45)'})
  motion.onfinish=()=>{
   if(expanded)return
-  panel.hidden=true;open.hidden=false
+  panel.hidden=true;open.hidden=false;place()
   if(restore)open.focus({preventScroll:true})
   if(!reduced.matches)open.animate([{opacity:0,scale:'.92'},{opacity:1,scale:'1'}],{duration:175,easing:'ease-out'})
  }
@@ -62,7 +115,10 @@ document.addEventListener('click',e=>{
 },true)
 for(const mode of root.querySelectorAll('.modes button'))mode.onclick=()=>mode.setAttribute('aria-pressed',String(mode.getAttribute('aria-pressed')!=='true'))
 const enabled=id=>$(id).getAttribute('aria-pressed')==='true'
-open.onclick=()=>toggle(true)
+open.onclick=e=>{
+ if(suppressClick&&e.detail){suppressClick=false;return}
+ toggle(true)
+}
 $('#close').onclick=()=>toggle(false)
 for(const evt of ['wheel','touchstart','touchmove','touchend'])host.addEventListener(evt,e=>e.stopPropagation(),{passive:true})
 root.addEventListener('keydown',e=>{
