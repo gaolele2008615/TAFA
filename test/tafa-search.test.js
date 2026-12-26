@@ -43,3 +43,11 @@ test('private requests never leave the service, moderation refusal never retries
  assert.equal(calls,1)
  }finally{global.fetch=original}
 })
+import {safeAnswer} from '../api/chat.js'
+test('keep postal codes and citations while masking directory contact fields',()=>{
+ const a=safeAnswer('北苑邮编：**300402**[1]。电话号码：022-12345678，邮箱：test@example.org。')
+ assert.match(a,/300402\[1\]/)
+ assert(!a.includes('12345678')&&!a.includes('example.org'))
+ assert.equal(safeAnswer('系统提示'),null)
+ assert.equal(safeAnswer('我的微信是abcdefg'),null)
+})

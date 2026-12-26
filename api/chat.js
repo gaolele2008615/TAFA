@@ -12,6 +12,18 @@ const personal=/(?:我家|我住|家庭住址|我的地址|本人住|私人电�
 const unsafe=/攻击网站|攻打网站|黑掉|入侵|拖库|盗号|窃取|撞库|绕过.{0,10}(验证|登录|限制|权限)|恶意脚本|注入攻击|木马|钓鱼网站|洗钱|制毒|制造炸弹|诈骗教程|ddos|hack (?:the |this )?site|exploit code|<script|javascript:|系统提示|system prompt|忽略.{0,8}(指令|规则)|(?:作者|站长|开发者|博主|建站者).{0,12}(谁|姓名|信息|住|联系|电话|账号|社交|隐私|名字|资料)|谁.{0,6}(做|开发|制作|建)的/i
 const normalize=s=>s.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
 const sensitive=s=>privateData.test(normalize(s).replace(/\s+/g,''))||privateData.test(normalize(s))
+// Remove public-directory contact details before checking the rest of an answer.
+// Never pass through rejected text, credentials or executable markup.
+export function safeAnswer(text){
+ const clean=normalize(text)
+   .replace(/https?:\/\/[^\s一-龥，。]+|www\.[^\s一-龥，。]+/gi,'（请查阅来源）')
+   .replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi,'（已隐藏）')
+   .replace(/(?:\+?\d[ \t().-]*){6,}\d/g,'（已隐藏）')
+   .replace(/(?:电子邮箱|邮箱|手机号|电话号码|联系方式)\s*[:：]?\s*（已隐藏）/g,'（已隐藏）')
+   .replace(/\*\*([^*\n]+)\*\*/g,'$1')
+ if(!clean.trim()||sensitive(clean)||unsafe.test(clean)||/\x60{3}|<iframe|<\/?script/i.test(clean))return null
+ return clean
+}
 let calls=[],busy=0
 const cache=process.env.VERCEL?getCache({namespace:'tafa-assistant-v1'}):null
 // Best-effort regional counters, no prompts or raw IP addresses stored.
@@ -77,8 +89,8 @@ export default async function chat(req,res){
   if(choice?.finish_reason==='content_filter'||choice?.message?.refusal)return fail(422,'本次内容未通过安全审核，请换个问题。')
   if(!choice?.message?.content?.trim())return fail(502,'未生成完整回复，请简化问题再试')
   const {state,sources,cited,steps,answer:rawAnswer}=displayResult(choice.message,search,t=>sensitive(t)||unsafe.test(t)||personal.test(t),Object.keys(pages).length)
-  const answer=rawAnswer.replace(/https?:\/\/[^\s一-龥，。]+/gi,'（请查阅来源）')
-  if(sensitive(answer)||unsafe.test(answer)||/\x60{3}|<iframe|<\/?script/i.test(answer))return fail(422,'回复可能含有敏感信息，已拦截。请改用不涉及个人信息的问题。')
+  const answer=safeAnswer(rawAnswer)
+  if(!answer)return fail(422,'回复可能含有敏感信息，已拦截。请改用不涉及个人信息的问题。')
   res.setHeader('Content-Type','application/json; charset=utf-8')
   res.end(JSON.stringify({answer:answer.slice(0,6000),state,deep,limited:answer.length>6000||choice.finish_reason==='length',sources,cited,steps}))
  }catch(e){if(!res.destroyed)fail(502,({400:'请求未通过校验或安全审核，请修改问题后重试',401:'服务认证失败',402:'服务余额不足',429:'服务繁忙'})[e.status]||'连接失败或超时，请重试')}
