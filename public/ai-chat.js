@@ -50,7 +50,16 @@ function bounds(){
   h:Math.max(0,innerHeight-host.offsetHeight-top-inset('bottom'))}
 }
 function place(b=bounds()){
- if(!position||host.hidden)return
+ if(host.hidden)return
+ if(!position){
+  const footer=document.querySelector('#intro-stage .welcome-footer')
+  host.style.bottom=''
+  if(footer&&document.body.dataset.uiActivePage==='intro-stage'&&panel.hidden){
+   const top=footer.getBoundingClientRect().top
+   if(top>host.offsetHeight+24&&top<innerHeight)host.style.bottom=Math.ceil(innerHeight-top+12)+'px'
+  }
+  return
+ }
  Object.assign(host.style,{right:'auto',bottom:'auto',left:Math.round(b.left+b.w*position.x)+'px',top:Math.round(b.top+b.h*position.y)+'px'})
  panel.style.transformOrigin=100*position.x+'% '+100*position.y+'%'
 }
@@ -86,7 +95,10 @@ for(const handle of [open,$('header')]){
  for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,end)
 }
 open.title='点击提问，拖动调整位置'
-new ResizeObserver(()=>place()).observe(host)
+const sizeObserver=new ResizeObserver(()=>place())
+sizeObserver.observe(host)
+sizeObserver.observe(document.querySelector('#intro-stage .welcome-footer'))
+new MutationObserver(()=>place()).observe(document.body,{attributes:true,attributeFilter:['data-ui-active-page']})
 window.addEventListener('resize',()=>place())
 function toggle(show,restore=true){
  if(show===expanded)return
