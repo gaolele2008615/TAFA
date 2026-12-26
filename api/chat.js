@@ -66,16 +66,6 @@ export default async function chat(req,res){
   }
   if(typeof data==='string')data=JSON.parse(data)
   if(JSON.stringify(data).length>24000)return fail(413,'请开启新对话')
-  if(Object.hasOwn(data,'dayGrant')){
-   if(host!=='ilovetafa.cn'||!validGrant(data.dayGrant))return fail(403,'临时额度未生效')
-   res.setHeader('Set-Cookie','__Host-yinDay='+data.dayGrant+'; Path=/; Secure; HttpOnly; SameSite=Strict; Expires='+new Date(grantEnd).toUTCString())
-   return res.end('已激活')
-  }
-  if(data.checkGrant===true){
-   if(!validGrant(req.headers.cookie?.match(/(?:^|; *)__Host-yinDay=([A-Za-z0-9_-]{43})(?:;|$)/)?.[1]))return fail(403,'未激活')
-   const n=await cache.get('grant-'+Math.floor((Date.now()+28800000)/86400000))
-   return res.end('天美小印 · 今日独立额度剩余 '+(20-Number(n||0))+' 次')
-  }
   search=data.search!==false;deep=data.deep!==false
   page=Object.hasOwn(pages,data.page)?pages[data.page]:'首页'
   if(!Array.isArray(data.messages)||data.messages.length>11||data.messages.length%2!==1)throw Error()
