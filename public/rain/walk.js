@@ -1,8 +1,9 @@
-import {orbit} from './gesture.js';
-import {setup,lamps,rains,names} from './garage.js';
+import {viewport} from './landscape.js?v=15';
+import {orbit} from './gesture.js?v=15';
+import {setup,lamps,rains,names} from './garage.js?v=15';
 
 const viewpoints=['前侧','正侧','后侧','正后','大灯','轮毂','尾灯','俯视','正前'];
-const order=[0,1,3,2,4];
+const order=[0,1,3,2,4,5];
 const $=s=>document.getElementById(s);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function walk(actions){
@@ -10,7 +11,7 @@ export function walk(actions){
  let panel=0,spin=0,rise=0,zoom=1,show=false,brake=false,bay=false;
  function paint(){
   $('currentCar').textContent=$('edition').textContent;
-  $('foil').hidden=setup.car<3;
+  $('foil').hidden=setup.car!==3&&setup.car!==4;
   $('foil').textContent=(show?'收起':'展开')+(setup.car===4?'尾翼和风门':'尾翼');
   $('foil').setAttribute('aria-pressed',String(show));
   $('bay').textContent=bay?'回赛道':'进展厅';
@@ -33,7 +34,7 @@ export function walk(actions){
  function adjust(code){actions.change(code);paint()}
  $('prevCar').onclick=()=>vehicle(order.indexOf(setup.car)-1);
  $('nextCar').onclick=()=>vehicle(order.indexOf(setup.car)+1);
- $('foil').onclick=()=>{if(setup.car>=3){show=!show;paint()}};
+ $('foil').onclick=()=>{if(setup.car===3||setup.car===4){show=!show;paint()}};
  $('bay').onclick=()=>{bay=!bay;paint()};
  $('showDay').onclick=()=>adjust('KeyY');
  $('showRain').onclick=()=>adjust('KeyN');
@@ -57,7 +58,7 @@ export function walk(actions){
  addEventListener('blur',()=>{brake=false});
 
  const resetGesture=orbit(canvas,actions.active,(dx,dy)=>{
-  const scale=310/Math.max(400,innerWidth);
+  const scale=310/Math.max(400,viewport.width);
   spin+=dx*scale;
   spin=panel<4||panel>=7?spin%360:clamp(spin,-25,25);
   rise=clamp(rise+dy*scale*.8,-32,67);

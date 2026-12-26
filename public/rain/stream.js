@@ -4,7 +4,16 @@
 // A failed <script> element can't be reused. Avoid dynamic evaluation
 // and leave the host page's script loader untouched.
 const backoff=n=>new Promise(done=>setTimeout(done,340*n*n));
-export async function manifest(){
+// Only the small deployment index is warmed in the garage. No vehicle,
+// panorama or game code is downloaded until the player requests a mode.
+let hint,at=0;
+export function manifest(){
+ if(!hint||performance.now()-at>60000){
+  at=performance.now();hint=readManifest().catch(err=>{hint=null;throw err});
+ }
+ return hint;
+}
+async function readManifest(){
  for(let n=1;n<=4;n++){
   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),18000);
   try{
@@ -29,7 +38,7 @@ export async function script(src){
   }catch(e){if(n===4)throw e;await backoff(n)}
  }
 }
-export function installStreaming(paths,streams,notify,width=3){
+export function installStreaming(paths,streams,notify,width=3,packs=[],scene,full=false){
  window.rainScript=src=>script(src).catch(err=>{notify(0,0,false,err);throw err});
  const assets=new Map();
  let goal=0,received=0;
@@ -37,8 +46,21 @@ export function installStreaming(paths,streams,notify,width=3){
   assets.set(new URL(paths[key],document.baseURI).href,v);
   for(const p of v.parts)goal+=p[2];
  }
- const done=new Set(),pause=ms=>new Promise(r=>setTimeout(r,ms));
- async function read([file,bytes,packed]){
+ // Show progress even on a long transfer. Estimate wire bytes from the
+ // decoded fraction within each Brotli block. Never count a retry twice
+ // or display completion until every block passes its own length check.
+ const credit=new Map(),pause=ms=>new Promise(r=>setTimeout(r,ms));
+ let lastTick=-Infinity;
+ function note(file,target,complete){
+  const prev=credit.get(file)||0;
+  if(target>prev){
+   received+=target-prev;credit.set(file,target);
+   if(complete||performance.now()-lastTick>=120){
+    lastTick=performance.now();notify(received,goal);
+   }
+  }
+ }
+ async function read([file,bytes,packed],report=notify){
   for(let n=0;n<4;n++){
    const controller=new AbortController();
    let idle;
@@ -56,17 +78,88 @@ export function installStreaming(paths,streams,notify,width=3){
       const part=await reader.read();if(part.done)break;
       if(nread+part.value.length>bytes){await reader.cancel();throw Error('Invalid asset size')}
       value.set(part.value,nread);nread+=part.value.length;reset();
+      if(report===notify&&nread<bytes)note(file,Math.floor(packed*nread/bytes),false);
      }
      if(nread!==bytes)throw Error('Invalid asset length');
     }else value=new Uint8Array(await res.arrayBuffer());
     if(value.length!==bytes)throw Error('Invalid asset length');
-    if(!done.has(file)){done.add(file);received+=packed;notify(received,goal)}
+    if(report!==notify)report(packed,false);
+    else note(file,packed,true);
     return value;
    }catch(error){
     if(n===3)throw error;
-    notify(received,goal,true);await pause(450*(n+1));
+    if(report!==notify)report(0,true);else notify(received,goal,true);await pause(450*(n+1));
    }finally{clearTimeout(idle)}
   }
+ }
+ // Independent car and panorama packs are indexed by the C# resource
+ // reader. A showroom and a room can reveal any model without another
+ // load boundary. Single-player loads just one family. City day/night
+ // are paired to keep a mid-race lighting change instantaneous.
+ const payload=window.rainPacks=new Array(packs.length),tasks=new Map();
+ function required(setup,everyCar){
+  if(!packs.length)return [];
+  const need=new Set();
+  function add(id){
+   if(payload[id]||need.has(id))return;
+   const rec=packs[id];
+   if(!rec||rec.parent>=id)throw Error('Missing asset index');
+   if(rec.parent>=0)add(rec.parent);
+   need.add(id);
+  }
+  // The animated driver and roadside props are shared. The dashboard,
+  // wheel and trims only change when the player changes family.
+  function car(id){add(id);add([22,23,24,23,24,24][id])}
+  car(setup.car);add(21);
+  if(setup.course===1){add(7);add(8)}
+  else add(({2:9,3:10,9:11})[setup.course]??6);
+  // Only layers that can produce a non-empty batch in RoutesBuild.
+  // Order matches Rainline.PlantNames. Empty entries are intentional.
+  const foliage=[[0,1,2,3,4,5,6,7,8],[0,3],[0,1,2,3,7],[0,1,2,3,7,8],[0,1,2],[],[],[3],[],[1]];
+  for(const id of foliage[setup.course])add(12+id);
+  if(everyCar)for(let id=0;id<6;id++)car(id);
+  return Array.from(need);
+ }
+ const length=ids=>ids.reduce((sum,id)=>sum+packs[id].parts.reduce((n,p)=>n+p[2],0),0);
+ async function obtain(id,report){
+  if(payload[id])return;
+  if(tasks.has(id))return tasks.get(id);
+  const job=(async()=>{
+   const parts=packs[id].parts;
+   if(parts.length===1){payload[id]=await read(parts[0],report);return}
+   const out=new Uint8Array(parts.reduce((s,p)=>s+p[1],0));
+   let pos=0;
+   for(const part of parts){
+    const value=await read(part,report);
+    out.set(value,pos);pos+=value.length;
+   }
+   payload[id]=out;
+  })();
+  tasks.set(id,job);
+  try{await job}finally{tasks.delete(id)}
+ }
+ async function fetchPacks(ids,report){
+  let at=0;
+  async function run(){while(at<ids.length)await obtain(ids[at++],report)}
+  await Promise.all(Array.from({length:Math.min(width,ids.length)},run));
+ }
+ const ids=required(scene,full);
+ goal+=length(ids);
+ // Start the selected car and sky in parallel with the loader, before
+ // WebAssembly compilation. A failed load is delivered to the main
+ // bootstrap promise once, even if it happens before the loader arrives.
+ const initial=fetchPacks(ids,notify).then(()=>null,e=>e);
+ const archive=streams.dataUrl;
+ async function complete(record){
+  if(record!==archive)return;
+  const problem=await initial;if(problem)throw problem;
+ }
+ // Start one code chunk alongside the loader, then hand this exact
+ // request to Unity. The bounded window keeps mobile memory predictable.
+ const preflight=new Map();
+ const wrap=part=>read(part).then(value=>({value}),error=>({error}));
+ for(const v of Object.values(streams)){
+  if(window.ReadableStream)preflight.set(v,wrap(v.parts[0]));
  }
  window.rainAsset=function(resource,init){
   const record=assets.get(new URL(resource,document.baseURI).href);
@@ -75,28 +168,40 @@ export function installStreaming(paths,streams,notify,width=3){
   const bytes=parts.reduce((a,b)=>a+b[1],0);
   let i=0,cancelled=false;
   const inFlight=new Map();
+  if(preflight.has(record)){inFlight.set(0,preflight.get(record));preflight.delete(record)}
   // Reserve bandwidth for room updates during loading. Never buffer the entire
   // archive twice on mobile or expose a partial WASM module to Unity.
   function fill(){
    for(let j=i;j<Math.min(i+width,parts.length);j++){
-    if(!inFlight.has(j))inFlight.set(j,read(parts[j]).then(value=>({value}),error=>({error})));
+    if(!inFlight.has(j))inFlight.set(j,wrap(parts[j]));
    }
   }
   const headers={'Content-Type':mime,'Content-Length':String(bytes)};
   if(!window.ReadableStream)return (async()=>{
    const output=new Uint8Array(bytes);let offset=0;
    for(const p of parts){output.set(await read(p),offset);offset+=p[1]}
-   return new Response(output,{headers});
+   await complete(record);return new Response(output,{headers});
   })();
   const stream=new ReadableStream({
    async pull(ctrl){
     fill();const {value,error}=await inFlight.get(i);if(cancelled)return;
     if(error){ctrl.error(error);notify(received,goal,false,error);return}
+    if(i===parts.length-1){
+     try{await complete(record)}catch(e){ctrl.error(e);notify(received,goal,false,e);return}
+     if(cancelled)return;
+    }
     inFlight.delete(i++);ctrl.enqueue(value);
     if(i===parts.length)ctrl.close();else fill();
    },
    cancel(){cancelled=true;inFlight.clear()}
   });
   return Promise.resolve(new Response(stream,{headers}));
+ };
+ return async function ensure(next,everyCar,update){
+  const need=required(next,everyCar);
+  if(!need.length)return;
+  const size=length(need);let loaded=0;
+  update(0,size,false);
+  await fetchPacks(need,(bytes,retry)=>{loaded+=bytes;update(loaded,size,retry)});
  };
 }

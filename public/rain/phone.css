@@ -48,7 +48,6 @@ body{min-height:100vh;min-height:100dvh}
  .touch #touch div{gap:1.25vw}
  .touch #touch button,.touch #touch button[data-key=KeyS]{width:16.6vw;font-size:clamp(13px,3.7vw,16px);border-radius:12px}
  .touch #touch button[data-key=KeyW]{height:calc(var(--keys) + 9px)}
- .touch #touch button[data-key=KeyA],.touch #touch button[data-key=KeyD]{width:17vw}
  .touch #speedo,.touch #split{bottom:calc(var(--sb) + clamp(60px,9.6vh,94px) + 31px)}
  .touch #hud #hint{bottom:calc(var(--sb) + clamp(60px,9.6vh,94px) + 98px);font-size:12px}
  .touch .driver{min-height:34px}
@@ -116,7 +115,7 @@ body{min-height:100vh;min-height:100dvh}
 
 /* Route shelf. Keep the active course legible even while browsing other cards. */
 #routes{min-width:0}
-#places{grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(5px,.56vw,13px)}
+#places{grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(5px,.56vw,13px)}
 #places button{min-width:0;padding-inline:clamp(5px,.7vw,12px);white-space:nowrap;font-size:clamp(14px,1.115vw,19px);line-height:1.44}
 #places small{font-size:clamp(10px,.75vw,13px);letter-spacing:.044em}
 #places button em{position:absolute;right:0;top:0;background:#0a2531da;color:#92f2e5;font:600 10px/20px Meter;letter-spacing:.085em;padding-inline:6px}
@@ -173,4 +172,64 @@ body:not(.play) #tools{transform:translateY(var(--garage-shift,0px))}
  .touch #actions button,.touch #join button{height:clamp(40px,4.8vh,48px)}
  .touch #places button{height:clamp(76px,9vh,93px)}
  .touch #routes{margin-top:6px;margin-bottom:0}
+}
+/* Single driver choices on the first row, online actions on the second. */
+#actions{grid-template-columns:repeat(6,minmax(0,1fr))}
+#actions button{grid-column:span 2;padding-inline:3px;white-space:nowrap}
+#actions #create,#actions #showJoin{grid-column:span 3}
+#actions #echo{background:#163f48;color:#aff7f4;border:1px solid #70d1d355}
+#actions #echo:hover{background:#1b5961}
+#actions #solo{font-size:15px}
+#split .bar{position:relative}
+#pacePoint{position:absolute;top:-3px;height:9px;width:3px;background:#75f5ff;box-shadow:0 0 5px #00e7fe;border-radius:1px}
+#pace{position:absolute;left:0;bottom:calc(100% + 5px);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;min-width:100%;border-left:3px solid #7bf2f3;border-radius:4px;background:#061d26de;white-space:nowrap;font-size:12px;line-height:1.25;font-variant-numeric:tabular-nums}
+#pace strong{color:#8dfff8;font-size:13px;font-weight:650}
+#pace.behind strong{color:#ffd78b}
+@media(max-width:420px),(max-height:530px){
+ #actions #solo,#actions button{font-size:13px}
+ #actions em,#actions .arrow{display:none}
+ #pace{padding:5px 6px;font-size:11px;gap:5px}
+ #pace strong{font-size:11px}
+}
+@media(max-width:360px),(max-width:690px) and (orientation:landscape){
+ #vehicles{gap:2px}
+ #vehicles button{font-size:11px;letter-spacing:-.12px}
+ #vehicles button[data-index="2"]{flex:1.19}
+ #vehicles button[data-index="0"]{flex:1.06}
+}
+
+/* Rotary input. The projected steering wheel itself is the gesture
+   surface. Its bounding rect remains fixed while the inner SVG rotates. */
+.touch #hud{--wheel:clamp(128px,min(35vw,37dvh),204px);--foot:calc(var(--sb) + 12px)}
+.touch #touch{bottom:var(--foot);align-items:flex-end}
+#hud #wheel{position:relative;flex:none;display:grid;place-items:center;width:var(--wheel);height:var(--wheel);
+ border-radius:50%;cursor:grab;pointer-events:auto;user-select:none;-webkit-user-select:none;touch-action:none;
+ -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;box-shadow:0 5px 21px #04142152}
+#hud #wheel.turning{cursor:grabbing}
+#wheel svg,#wheel output{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#wheel svg{overflow:visible}
+#wheel .rotor{transform-origin:100px 100px}
+#wheel output{display:none;color:#fff;font-family:system-ui,sans-serif;font-size:calc(var(--wheel)*.104);font-weight:750;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#wheel.turning output{display:grid;place-items:center}
+#wheel.turning .mark{visibility:hidden}
+#wheel:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.touch #touch #pedals button{touch-action:none;flex-shrink:0}
+#hud .tag{max-width:164px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.touch #hud .tag{max-width:104px;font-size:11px;padding:2px 6px}
+.touch #hud #split{bottom:calc(var(--foot) + var(--wheel) + 7px)}
+.touch #hud #hint{max-width:36vw;white-space:normal;text-align:center}
+@media (orientation:portrait){
+ .touch #hud{--wheel:clamp(104px,37vw,204px);--foot:calc(var(--sb) + 14px)}
+ .touch #hud #hint{max-width:85vw;bottom:calc(var(--foot) + var(--wheel) + 100px)}
+ .touch #hud #speedo{bottom:calc(var(--foot) + var(--wheel) + 7px)}
+}
+@media (orientation:landscape) and (max-height:540px){
+ .touch #hud{--wheel:clamp(102px,36dvh,182px);--foot:max(calc(var(--sb) + 3px),10px)}
+ .touch #hud #split{left:calc(max(3vw,var(--sl)) + var(--wheel) + 8px);bottom:var(--foot);min-width:104px}
+ .touch #hud #split #distance{font-size:10px}
+ .touch #hud #hint{bottom:calc(var(--sb) + 92px);max-width:34vw}
+}
+@media (orientation:landscape) and (max-height:360px){
+ .touch #hud #hint{bottom:calc(var(--sb) + 78px);max-width:33vw}
+ .touch #hud #split{padding-inline:6px}
 }

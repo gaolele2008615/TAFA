@@ -1,5 +1,5 @@
-import {orbit} from './gesture.js';
-import {setup} from './garage.js';
+import {orbit} from './gesture.js?v=15';
+import {setup} from './garage.js?v=15';
 
 export function testBay(active,close){
  const $=s=>document.getElementById(s);
@@ -59,7 +59,7 @@ export function testBay(active,close){
  canvas.addEventListener('wheel',e=>{if(active()){e.preventDefault();zoom+=Math.max(-.21,Math.min(.21,e.deltaY*.0013))}},{passive:false});
  return {key,paint,
   open(){
-   count=[2,4].includes(setup.car)?4:6;signature='';target=0;speed=2;busy=true;freeze=false;
+   count=[2,4,5].includes(setup.car)?4:6;signature='';target=0;speed=2;busy=true;freeze=false;
    held=dx=dy=zoom=0;resetGesture();area.classList.remove('clean');
    $('trialModel').textContent=$('edition').textContent;
   },

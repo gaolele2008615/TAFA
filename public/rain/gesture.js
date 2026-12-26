@@ -1,3 +1,4 @@
+import {localX,localY} from './landscape.js?v=15';
 // A pair controls distance only. Dropping back to one pointer keeps
 // the survivor's current position, so the camera never jumps on lift.
 export function orbit(canvas,active,drag,zoom){
@@ -19,10 +20,10 @@ export function orbit(canvas,active,drag,zoom){
   const dx=e.clientX-p.x,dy=e.clientY-p.y;
   p.x=e.clientX;p.y=e.clientY;
   if(two)zoom(Math.log(before/span()));
-  else drag(dx,dy)
+  else drag(localX(dx,dy),localY(dx,dy))
  });
  for(const name of ['pointercancel','pointerup','lostpointercapture'])canvas.addEventListener(name,e=>fingers.delete(e.pointerId));
- addEventListener('blur',reset);addEventListener('pagehide',reset);
+ addEventListener('resize',reset);addEventListener('blur',reset);addEventListener('pagehide',reset);
  document.addEventListener('visibilitychange',reset);
  return reset;
 }

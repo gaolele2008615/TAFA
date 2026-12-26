@@ -1,4 +1,7 @@
-const message={version:'请刷新页面更新游戏版本',missing:'没有找到房间，请检查房间码',racing:'此房间正在比赛，请等房主返回准备区',full:'房间已有 4 人',expired:'座位已释放，请重新加入',busy:'当前房间已满，请稍后重试',owner:'只有房主可以操作',wait:'至少两位车手载入完毕后才能开始'};
+const mapCount=10,carCount=6,seatCount=6;
+const message={legacy:'房间内有旧版车手，请让对方刷新游戏，或改用其他车辆',version:'请刷新页面更新游戏版本',missing:'没有找到房间，请检查房间码',racing:'此房间正在比赛，请等房主返回准备区',full:'房间已有 6 人',expired:'座位已释放，请重新加入',busy:'当前房间已满，请稍后重试',owner:'只有房主可以操作',wait:'至少两位车手载入完毕后才能开始',
+ legacySeats:'旧版车手在房时最多 4 人，请让对方刷新页面更新游戏',
+ name:'请输入含汉字、字母或数字的车手名，留空可自动分配',slowName:'改名太快，请稍后重试',namePhase:'回到准备区后才能修改车手名'};
 const time=()=>performance.now(),epoch=()=>performance.timeOrigin+time();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -17,6 +20,7 @@ export class Room{
  }
  now(){return epoch()+this.offset}
  send(m){
+  if(m.t==='name'&&this.canRename===false){this.event('info',message.version);return false}
   if(this.current&&this.ws?.readyState===1&&this.ws.bufferedAmount<(m.t==='car'?4096:16384)){
    this.ws.send(JSON.stringify(m));return true;
   }
@@ -40,7 +44,7 @@ export class Room{
    const hello=this.token?{t:'join',code:this.code,token:this.token,loaded:this.params.loaded,swap,handoff:1,ack:this.ack,round:this.state?.round}:this.params;
    sentReady=!!hello.loaded;
    const target=swap&&time()<this.gatherUntil?this.destination:undefined;
-   w.send(JSON.stringify({...hello,version:3,maps:9,group:1,target}));
+   w.send(JSON.stringify({...hello,version:3,maps:mapCount,cars:carCount,seats:seatCount,group:1,target}));
   };
   w.onmessage=e=>{
    if(this.closing||w!==this.ws&&w!==this.next)return;
@@ -53,9 +57,14 @@ export class Room{
     }
     if(m.t==='candidate'){
      if(!swap||!this.current||w.to){w.close();return}
+     // A running race may straddle a deployment. Never transfer a new
+     // course or car to an older worker that cannot simulate it.
+     const seats=m.seats??4;
+     if(this.state&&(this.state.seats>seats||this.state.course>=(m.maps??9)||
+        this.state.players.some(p=>p.id>=seats||p.car>=(m.cars??5)))){w.close();return}
      w.to=m.to;
      clearTimeout(watchdog);watchdog=setTimeout(expired,16000);
-     if(!this.send({t:'candidate',to:m.to,ref:m.ref}))w.close();
+     if(!this.send({t:'candidate',to:m.to,ref:m.ref,seats}))w.close();
      return;
     }
     if(m.t==='prepared'&&m.id===w.checkpoint){
@@ -76,6 +85,12 @@ export class Room{
     }
     if(m.t==='active'&&offer){m={...offer,now:m.now};offer=null}
     if(m.t!=='welcome')return;
+    m.seats??=this.state?.seats??4;
+    // Old workers defaulted unknown selections to index 0. Release a
+    // newly allocated seat instead of silently starting the wrong race.
+    if(!this.token&&((this.params.t==='create'&&m.course!==(this.params.course??0))||m.car!==(this.params.car??0))){
+     w.send(JSON.stringify({t:'leave'}));this.fail(message.version);return;
+    }
     clearTimeout(watchdog);clearTimeout(this.retry);clearTimeout(this.renew);clearTimeout(this.notice);
     const old=this.ws,first=!this.token,paused=this.notified;
     this.destination=null;this.gatherUntil=0;
@@ -121,7 +136,11 @@ export class Room{
     }
     return;
    }
-   if(m.t==='error'){this.event('info',message[m.code]||'请稍后重试');return}
+   if(m.t==='error'){
+    // Release a rejected lobby edit immediately, using the last confirmed name.
+    if((m.code==='name'||m.code==='slowName')&&this.state?.phase==='wait')this.event('room',this.state);
+    this.event('info',message[m.code]||'请稍后重试');return;
+   }
    if(m.t==='pong'){
     const dt=arrived-m.echo;if(dt<0||dt>5000)return;
     if(this.unanswered!=null&&m.echo>=this.unanswered)this.unanswered=null;
@@ -136,9 +155,15 @@ export class Room{
     return;
    }
    if(m.t==='room'){
+    this.canRename=m.seats!=null;
+    m.seats??=4;
+    if(![4,seatCount].includes(m.seats)||m.players.some(p=>!Number.isInteger(p.id)||p.id<0||p.id>=m.seats)){
+     this.fail(message.version);return;
+    }
     if(this.state?.round!==m.round){
      this.tracks.clear();this.contacts.length=0;this.ack=this.seen=0;
     }
+    for(const id of this.tracks.keys())if(!m.players.some(p=>p.id===id))this.tracks.delete(id);
     this.state=m;
     for(const p of m.players)if(p.id!==this.id){
      if(!p.online||p.finish)this.tracks.delete(p.id);
@@ -229,6 +254,11 @@ export class Room{
  }
  sample(out){
   if(!this.state)return;
+  // A cached player can still expose the old 128-float bridge. Do not
+  // let a fifth car overwrite the first four damage records or disappear.
+  if(out.length<176&&this.state.players.some(p=>p.id>=4)){
+   if(!this.closing)this.fail(message.version);return;
+  }
   const now=this.now();
   while(this.contacts.length){
    const impact=this.contacts.shift();this.ack=impact.seq;
@@ -238,8 +268,9 @@ export class Room{
   }
   if(!this.current&&this.downSince&&time()-this.downSince>1550)out[3]=0;
   for(const p of this.state.players){
-   if(p.wear?.length===4)out.set(p.wear,64+4*p.id);
-   if(p.bends?.length===4)out.set(p.bends,96+4*p.id);
+   const extra=p.id>=4?128+24*(p.id-4):0;
+   if(p.wear?.length===4)out.set(p.wear,extra?extra+12:64+4*p.id);
+   if(p.bends?.length===4)out.set(p.bends,extra?extra+16:96+4*p.id);
    if(p.id===this.id||!p.online||p.finish)continue;
    const q=this.tracks.get(p.id);if(!q?.length)continue;
    const last=q.at(-1),age=now-last.at;
@@ -252,13 +283,13 @@ export class Room{
    let k=q.length-1;while(k>0&&q[k].at>target)k--;
    const a=q[k],b=q[k+1]||a;
    const t=clamp((target-a.at)/Math.max(1,b.at-a.at),0,1);
-   const i=16+12*p.id;out[i]=1;out[i+11]=p.car+5*p.lights;
+   const i=extra||16+12*p.id;out[i]=1;out[i+11]=p.car+carCount*p.lights;
    for(let j=0;j<10;j++){
     const delta=b.d[j]-a.d[j];out[i+1+j]=a.d[j]+(j===2?wrap(delta):delta)*t;
    }
    const dt=clamp((target-b.at)*.001,0,.085+.127*close);
    out[i+1]+=dt*b.v[0];out[i+2]+=dt*b.v[1];out[i+3]=wrap(out[i+3]+dt*b.v[2]);
-   out[112+3*p.id]=b.v[0];out[113+3*p.id]=b.v[1];out[114+3*p.id]=age;
+   if(!extra){out[112+3*p.id]=b.v[0];out[113+3*p.id]=b.v[1];out[114+3*p.id]=age}
   }
  }
  drive(round,frame,lights){

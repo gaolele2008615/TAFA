@@ -22,7 +22,7 @@ dialog{background:#0d1a1ef7;color:white;border:var(--border);border-radius:9px;m
 :root{--edge:clamp(29px,3.55vw,96px);--glass:#142733e8;--gold:#ffcb49;--border:1px solid #cee7ee29}
 body{background:#09131b;font-family:Meter,"PingFang SC","Microsoft YaHei",sans-serif}
 button,input{border-radius:3px}button:focus-visible{outline:2px solid var(--gold)}
-#lobby{--image:url(clear3.jpg);background:#08141d;overflow:auto;display:flex;flex-direction:column;padding:0 var(--edge);isolation:isolate;touch-action:pan-y}
+#lobby{--image:none;background:#08141d;overflow:auto;display:flex;flex-direction:column;padding:0 var(--edge);isolation:isolate;touch-action:pan-y}
 #lobby:before,#lobby:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
 #lobby:before{background:var(--image) center 25% / cover no-repeat;bottom:5vh}
 #lobby:after{background:linear-gradient(90deg,#07131cfa 0%,#08151fe8 20%,#0710169c 31%,transparent 53%),linear-gradient(180deg,#060f199d,transparent 20%,transparent 50%,#061119eb 78%,#061119 97%)}

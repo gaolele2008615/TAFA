@@ -1,0 +1,217 @@
+/* Driver identity sits between solo driving and the two online entry points.
+   The invite form takes the place of those buttons, keeping the name editable. */
+#friendActions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#actions[hidden]~#friendActions{display:none}
+#join{display:grid;grid-template-columns:minmax(0,1fr) auto auto;min-width:0}
+#friendActions button{
+ height:clamp(38px,5.45vh,56px);padding-inline:4px;font-size:14px;
+ background:#132736e5;border-color:#b4d4e633
+}
+#friendActions button:hover{background:#304c60}
+#create span{font-size:12px;color:#b3d3e2;letter-spacing:.03em}
+.nameplate{
+ --rim:#91b3c560;display:flex;align-items:center;min-width:0;
+ height:clamp(38px,4.9vh,48px);background:#091a26e8;border:1px solid var(--rim);
+ border-radius:4px;box-shadow:inset 3px 0 var(--gold)
+}
+.nameplate:focus-within{border-color:var(--gold);background:#0a1b27;box-shadow:0 0 0 2px #ffcb491f}
+.nameplate label,.nameplate button{font-size:13px;line-height:1;white-space:nowrap;flex:none}
+.nameplate label{display:flex;align-items:center;gap:5px;height:100%;padding-left:12px;cursor:text;color:var(--gold)}
+.nameplate svg{width:16px;height:16px}
+.nameplate label svg{width:14px;height:14px}
+.nameplate input{
+ height:100%;flex:1 1 0;min-width:0;padding-inline:10px;border:none;outline:none;
+ color:white;background:none;caret-color:var(--gold);text-overflow:ellipsis
+}
+.nameplate input::placeholder{font-size:14px;color:#b3c9d3;font-weight:500}
+.nameplate button{position:relative;height:100%;gap:5px;padding-inline:12px;border:0;background:none;color:#d9f3fb}
+.nameplate .shuffle:before{content:"";position:absolute;inset:24% auto 24% 0;width:1px;background:var(--rim)}
+.nameplate button:hover{color:var(--gold);background:#91d9fd12}
+.nameplate button:focus-visible{outline-offset:-3px}
+#saveName{height:calc(100% - 6px);min-width:55px;padding-inline:9px;background:var(--gold);color:#171d1e;margin-right:3px}
+#saveName[data-edit=true]:enabled{background:#ffcb491f;color:var(--gold);border:1px solid #ffcb4966}
+#rename:has([aria-invalid=true]){border-color:#ffad7b}
+#saveName:disabled{background:#214051;color:#edf5fa;opacity:.8}
+#saveName:enabled:hover{background:#ffe191}
+
+/* Staging has its own compact layout. Do not reserve space for the hidden
+   route carousel or force the final seats and start button below the fold. */
+#lobby:has(#garage:not([hidden])) #routes,
+#lobby:has(#garage:not([hidden])) footer{display:none}
+#lobby:has(#garage:not([hidden])) main{width:min(496px,100%);margin:auto 0;padding:0 0 3vh}
+#garage{
+ --gutter:12px;display:grid;gap:var(--gutter);padding:20px;
+ border:1px solid #c1ecff32;border-top:3px solid var(--gold);
+ background:linear-gradient(125deg,#112735f7,#07151ff5);border-radius:5px;
+ box-shadow:0 16px 48px #0003
+}
+#garage .eyebrow{font-size:17px;white-space:nowrap}
+#occupancy{
+ margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.7;
+ padding:0 8px;background:#7ac9fa14;color:#d7ecf8;border:1px solid #c9e8f41e;border-radius:4px
+}
+#garage .roomCode{margin:0;gap:10px}
+#garage #pin{font-size:31px;line-height:1.3;letter-spacing:.11em}
+#garage #share{height:36px;background:#234151;padding-inline:12px}
+#garage #share:hover{background:#325466}
+#members{display:grid;grid-auto-rows:1fr;margin:0}
+#members:empty{display:none}
+#members .member{
+ display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;
+ align-items:center;gap:9px;padding:7px 8px;font-size:14px;min-height:36px
+}
+#members .member.me{background:#ffce5010}
+#members .member span{display:flex;align-items:baseline;gap:6px;min-width:0}
+#members .member :is(span,strong,em){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#members .member strong{color:#f6fbff;font-weight:650}
+#members .me strong,#members .member b{color:var(--gold)}
+#members .member em{font:inherit;font-size:12px;color:#acbec9;flex-shrink:2}
+#members .member b,#members .member small{font-size:12px;white-space:nowrap}
+#members .member small{min-width:5em;text-align:right;color:#ccdae3}
+#members [data-ready=true] small{color:#88e0d3}
+#members [data-online=false] small{color:#ffb181}
+#garage .inline{display:grid;grid-template-columns:1fr 1fr 2fr 1fr}
+#garage .inline button{height:42px;padding-inline:14px}
+#garage:not([hidden])~#status:not(:empty),#garage:not([hidden])~#loading{
+ margin:5px 0 0;padding:9px 13px;border-radius:4px;
+ background:#091722e0;font-size:13px;line-height:1.4;color:#d6e6ee
+}
+
+/* A narrow column keeps all six ranks on the driver's left. The HUD gets
+   rebuilt frequently, so this needs no observers, DOM measurements or blur. */
+#ranking:not(:empty){overflow:hidden;border-radius:4px}
+#ranking .rank{padding:4px 9px;gap:7px;line-height:1.35}
+#ranking .rank:last-child{border-bottom:0}
+#ranking .rank.me{box-shadow:inset 3px 0 var(--gold);background:#1a2732ed}
+#ranking .rank span{flex:1}
+#ranking .rank b{font-size:.92em;font-variant-numeric:tabular-nums}
+
+@media(min-width:761px) and (max-height:681px){
+ #friendActions button{height:34px}
+ .nameplate{height:34px}
+}
+@media(max-width:760px),(max-height:620px){
+ #garage{--gutter:8px;padding:12px}
+ #garage .inline{gap:6px}
+ #garage .inline button{height:36px;padding-inline:8px}
+ #garage .eyebrow{font-size:15px}#occupancy{font-size:12px}
+ #garage #pin{font-size:24px}
+ #garage #share{font-size:12px;height:32px;padding-inline:8px}
+ #members .member{padding:5px 4px;gap:7px;font-size:13px;min-height:30px}
+ #members .member i{width:7px;height:8px}
+ #friendActions button{height:36px;font-size:13px}
+ .nameplate label{padding-left:10px;gap:4px}
+ .nameplate input{padding-inline:6px}
+ .nameplate button{padding-inline:10px}
+ #saveName{min-width:48px;padding-inline:6px}
+ #ranking .rank{padding:3px 6px;gap:5px;line-height:1.25}
+}
+@media(max-width:760px) and (orientation:portrait){
+ .touch #friendActions button{height:clamp(40px,4.8vh,48px)}
+ .nameplate{height:42px}
+ .touch #lobby:has(#garage:not([hidden])) main,
+ #lobby:has(#garage:not([hidden])) main{
+  width:100%;margin-top:clamp(0px,calc(100dvh - var(--st) - var(--sb) - 670px),18vh);
+  padding:3px 0 0
+ }
+ #members .member span{display:grid;gap:0;line-height:1.35}
+ #members .member em{font-size:11px}
+ #members .member{padding-block:5px}
+ #garage .inline button{height:40px}
+ #garage .roomCode{gap:6px}
+ #garage:not([hidden])~#status:not(:empty),#garage:not([hidden])~#loading{margin-top:4px;padding:6px 9px}
+ #driverStatus:has(>#ranking:not([hidden])){width:min(42vw,176px)}
+ #ranking .rank{font-size:11px}
+}
+@media(max-width:370px) and (orientation:portrait){
+ #garage{--gutter:6px;padding:8px}
+ #garage #pin{font-size:21px}
+ #garage #share{padding-inline:6px}
+ #garage .eyebrow{font-size:14px}
+ #members .member{padding-block:3px}
+ #garage .nameplate,.nameplate{height:38px}
+ .nameplate input::placeholder{font-size:13px}
+ .touch #lobby #home{row-gap:4px}
+ .touch #lobby #friendActions button{height:36px}
+ .touch #lobby #actions{margin-top:0}
+ #ranking .rank{font-size:10.5px;gap:4px;padding-inline:5px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .nameplate{height:34px}
+ #friendActions button{height:32px}
+ #lobby:has(#garage:not([hidden])){display:flex}
+ #lobby:has(#garage:not([hidden])) header{height:45px}
+ #lobby:has(#garage:not([hidden])) main{width:min(850px,100%);margin:auto 0;padding:0}
+ #garage{
+  grid-template-columns:minmax(0,41fr) minmax(0,59fr);column-gap:16px;
+  grid-template-rows:auto auto auto 1fr;align-items:center
+ }
+ #garage .eyebrow,#garage .roomCode,#rename,#garage .inline{grid-column:1}
+ #garage .inline{align-self:end}
+ #members{grid-column:2;grid-row:1 / 5;align-self:center}
+ #garage .eyebrow{font-size:14px}
+ #garage #pin{font-size:21px}
+ #garage #share{padding-inline:5px}
+ #garage .inline button{font-size:12px;padding-inline:6px}
+ #garage:not([hidden])~#status:not(:empty),#garage:not([hidden])~#loading{padding:4px 10px;margin-top:3px;font-size:12px}
+ #garage:not([hidden])~#loading{display:flex;gap:16px;align-items:center}
+ #garage:not([hidden])~#loading>div{flex:none;gap:1em}
+ #hud #ranking .rank{font-size:11px;height:clamp(16px,4.95dvh,21px);padding:0 6px;gap:5px}
+ #hud #driverStatus:has(>#ranking:not([hidden])){width:min(22vw,170px);gap:3px}
+ #hud #ranking:not([hidden])~#damageNote{font-size:11px;line-height:1.24;padding:2px 5px}
+ #hud #ranking:not([hidden])~#damageNote strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+ #hud #ranking:not([hidden])~#damageNote span{display:none}
+}
+@media(max-height:540px) and (max-width:730px) and (orientation:landscape){
+ #garage{grid-template-columns:minmax(0,47fr) minmax(0,53fr);padding:8px;gap:6px 10px}
+ #garage .roomCode{gap:4px}
+ #garage #pin{letter-spacing:.05em;font-size:18px}
+ #garage #share,#garage #occupancy{font-size:11px;padding-inline:4px}
+ #rename label{font-size:12px;padding-left:6px}
+ #rename label svg{display:none}
+ #rename input::placeholder{font-size:12px}
+ #roomRandomName{padding-inline:8px}
+ #saveName{min-width:40px}
+ #members .member{padding:1px 2px;gap:4px;font-size:12px}
+ #members .member span{display:grid;gap:0;line-height:1.25}
+ #members .member em{font-size:10.5px}
+ #members .member b,#members .member small{font-size:11px}
+ #garage .inline{gap:3px}
+ #garage .inline button{height:32px;padding-inline:5px}
+ #hud #ranking .rank{font-size:10.5px;padding-inline:4px;gap:4px}
+}
+
+/* On very short landscape phones, put the three action rows beside the
+   three option rows so that the join form and nickname stay together. */
+@media(orientation:landscape) and (max-height:489px) and (max-width:679px){
+ #lobby:has(#home:not([hidden])) main{width:100%;margin-block:0}
+ #home{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+ #home>:is(#vehicles,h1,#specs,#trait,.row){grid-column:1}
+ #actions,#friendActions,#join,#home .nameplate{grid-column:2;gap:4px}
+ #actions{grid-row:5;margin:0}
+ #home .nameplate{grid-row:6;height:34px;gap:0}
+ #friendActions,#join{grid-row:7}
+ #actions button,#actions #solo,#join button{height:32px;font-size:12px;padding-inline:3px}
+ #friendActions button{font-size:12px}
+ #home .nameplate input::placeholder{font-size:12px}
+ #home .nameplate label{padding-left:7px;font-size:12px}
+ #home .nameplate button{padding-inline:6px}
+ #code{letter-spacing:.08em}
+}
+@media(orientation:landscape) and (max-height:404px) and (min-width:680px){
+ #home{row-gap:clamp(1px,calc((100dvh - var(--sb) - 342px)/9),4px)}
+ #actions{margin:0}
+ #friendActions button{height:28px}
+ #home .nameplate{height:30px}
+}
+
+/* A rotated garage's vertical scroll is a physical horizontal swipe.
+   Allow both axes; the route shelf has an independent scroll container. */
+.touch #lobby{touch-action:pan-x pan-y pinch-zoom}
+#lobby .routeJump{
+ flex:none;height:30px;padding:0 11px;font-size:13px;border:1px solid #ffd26360;
+ border-radius:4px;background:#122534ed;color:var(--gold)
+}
+#lobby .routeJump:hover{background:#314559}
+#lobby #backToCar{height:28px;font-size:12px}
+#lobby header:has(#pickRoute:not([hidden])){gap:clamp(7px,2vw,15px)}
