@@ -2,6 +2,11 @@
   "framework": null,
   "outputDirectory": "public",
   "functions": {
+    "api/chat.js": {
+      "maxDuration": 120,
+      "regions": ["hkg1"],
+      "includeFiles": "public/index.html"
+    },
     "api/rain.js": {
       "maxDuration": 300,
       "regions": [
