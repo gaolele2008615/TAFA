@@ -24,6 +24,10 @@ let scene={...setup};
 let wanted=0,frame=new Float32Array(176),sendAt=0,noticeAt=0,paintAt=0,showFps=false,round=0,dialogType='',lastStatus='',raceStarted=0;
 const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 document.documentElement.classList.toggle('touch',touch);
+if(touch){
+ const tray=document.getElementById('driveTray');
+ for(const id of ['raceRain','raceTime','light'])tray.append(document.getElementById(id));
+}
 const track=$('track'),keys={KeyW:1,ArrowUp:1,KeyS:2,ArrowDown:2,KeyA:4,ArrowLeft:4,KeyD:8,ArrowRight:8,Space:16,KeyH:32};
 const wheel=bindWheel($('wheel'),()=>{unlock();if(mode===4)setMode(1)});
 const tags=Array.from({length:colour.length},(_,i)=>{let el=document.createElement('span');el.className='tag';el.style.setProperty('--paint',colour[i]);el.hidden=true;$('tags').append(el);return el});
@@ -41,6 +45,7 @@ function showReview(now){
  if(now)silence()
 }
 let carryDamage=-1,challenge=false;
+let hintTimer,hintPending=false;
 function setMode(m,reset=true){
  film.close(false);desk.close();trip.reset();
  if(room){trip.tour=room.state?.kind==='cruise';trip.bend=0}
@@ -48,6 +53,7 @@ function setMode(m,reset=true){
  showReview(false);
  if(reset){serial++;held=pulse=0;wheel.reset();lastStatus="";lastPanels.fill(0);impactPart=-1}
  if(m!==1)challenge=false;
+ clearTimeout(hintTimer);$('tourHint').hidden=true;hintPending=!!m&&trip.tour;
  mode=m;sendAt=0;show('lobby',!m);show('hud',!!m);document.body.classList.toggle('play',!!m);
  show('testCar',!m);show('proving',m===6);show('damageNote',false);
  show('inspect',!m);show('inspection',m===5);show('hud',!!m&&m<5);
@@ -123,7 +129,7 @@ function tuneMacWebKit(canvas){
 function boot(first,all){
  if(ready)return Promise.resolve();
  if(loading)return loading;
- show('loading',true);show('cancelLoad',!room);progress(1);
+ show('loading',true);show('cancelLoad',!room);progress(1);txt('loadText','正在加载引擎…');
  loading=(async()=>{
   const {loader,streams,packs,release,...paths}=await manifest();
   if(release!==16||!streams)throw Error('version');
@@ -145,12 +151,12 @@ function boot(first,all){
    rearm();pct=Math.max(pct,bytes*90/total);
    progress(pct);
    const mb=n=>(n/1e6).toFixed(1);
-   txt('loadText',retry?'网络波动，正在重试…':bytes===total?'正在准备赛道…':'载入资源　'+mb(bytes)+' / '+mb(total)+' MB');
+   txt('loadText',retry?'网络波动，正在重试…':bytes===total?'准备进入'+routes[first.course]+'…':(pct<45?'加载引擎':'载入车辆与'+routes[first.course])+'　'+mb(bytes)+' / '+mb(total)+' MB');
   },room||touch?2:3,packs,first,all);
   await script(loader);
   rearm();try{
   const engine=window.createUnityInstance(track,{...paths,companyName:'Rainline',productName:'Rainline',productVersion:'16.0',devicePixelRatio:1,matchWebGLToCanvasSize:false,
-   showBanner:(m,t)=>{if(t==='error'){console.error(m);abortLoad(Error('bootstrap'))}}},v=>{if(v>.89&&pct>85){progress(Math.max(pct,v*96));txt('loadText','准备车辆与场景')}});
+   showBanner:(m,t)=>{if(t==='error'){console.error(m);abortLoad(Error('bootstrap'))}}},v=>{if(v>.89&&pct>85){progress(Math.max(pct,v*96));txt('loadText','准备进入'+routes[first.course]+'…')}});
   game=await Promise.race([engine,rejected]);
   tuneMacWebKit(track);
   }finally{clearTimeout(watch)}
@@ -520,34 +526,64 @@ function damageSummary(a){
  const pieces=a[68]?'脱落 '+a[68]+' 件':'';
  return [pieces,glass].filter(Boolean).join(' · ')||'部件仍在车上';
 }
-// Place the nearest labels first, moving a more distant label up by one
-// row if two cars project onto the same line. Avoid layout reads per frame.
+// Work in landscape coordinates, even with a portrait phone rotated by CSS.
+// Measure the list only when its bounds change, not on each simulation tick.
+let listRight=0,listBottom=0;
+function measureList(){
+ const el=$('driverStatus');
+ listRight=el.offsetLeft+el.offsetWidth+8;listBottom=el.offsetTop+el.offsetHeight+8;
+}
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(measureList).observe($('driverStatus'));
+window.addEventListener('resize',measureList);
 const spots=tags.map((el,id)=>({el,k:id<4?32+4*id:128+4*(id-4),x:0,y:0,depth:0,half:0}));
 const visibleTags=[];
 function placeLabels(a){
  visibleTags.length=0;
- for(const spot of spots){
-  const {k,el}=spot;
-  const depth=a[k+2];
-  el.hidden=!(depth>0&&depth<82&&a[k]>.02&&a[k]<.98&&a[k+1]>.04&&a[k+1]<1&&el.textContent);
-  if(el.hidden)continue;
-  const half=spot.half=Math.min(touch?52:82,el.textContent.length*(touch?5.5:6.2)+12);
-  spot.x=Math.min(viewport.width-half-3,Math.max(half+3,a[k]*viewport.width));
-  spot.y=a[k+1]*viewport.height;spot.depth=depth;
-  visibleTags.push(spot);
+ const W=viewport.width,H=viewport.height,top=touch?54:74,base=H*.46,row=touch?23:26;
+ for(const t of spots){
+  const {k,el}=t;
+  t.depth=a[k+2];t.x=a[k]*W;t.y=a[k+1]*H;
+  if(!(t.depth>0&&t.depth<82&&t.x>6&&t.x<W-6&&t.y>top&&t.y<H&&el.textContent)){el.hidden=true;continue}
+  visibleTags.push(t);
  }
  visibleTags.sort((a,b)=>a.depth-b.depth);
- const h=touch?21:24;
  for(let i=0;i<visibleTags.length;i++){
-  const t=visibleTags[i];
-  for(let j=0;j<i;j++){
-   const n=visibleTags[j];
-   if(Math.abs(t.x-n.x)<n.half+t.half&&Math.abs(t.y-n.y)<h){t.y=n.y-h;j=-1}
+  const t=visibleTags[i],x=t.x,y=Math.min(t.y,base);
+  const crowd=visibleTags.some((other,j)=>j!==i&&Math.abs(other.x-x)<78&&Math.abs(other.y-t.y)<row*1.5);
+  const dense=crowd&&i>0||i>=(touch?2:3)||t.depth>(touch?34:49);
+  let placed=false;
+  for(let type=dense?1:0;type<=1&&!placed;type++){
+   t.half=type?10:Math.min(touch?54:84,Math.ceil(t.el.textContent.length*(touch?5.5:6.25))+13);
+   const minX=t.half+4,maxX=W-minX;
+   for(let step=0;step<(type?25:3);step++){
+    const lane=step%5, shift=lane===0?0:(lane%2?-1:1)*Math.ceil(lane/2)*25;
+    const ty=Math.round(y-(type?Math.floor(step/5):step)*row);
+    const lo=type&&ty-row<listBottom?Math.max(minX,listRight+t.half+1):minX;
+    const anchor=Math.max(lo,Math.min(maxX,x));
+    const tx=Math.max(lo,Math.min(maxX,anchor+(type?shift:0)));
+    if(ty<top+row||ty-row<listBottom&&tx-t.half<listRight)continue;
+    if(!$('tourHint').hidden&&ty-row<top+40&&Math.abs(tx-W/2)<(touch?135:243)+t.half)continue;
+    let free=true;
+    for(let j=0;j<i;j++){
+     const n=visibleTags[j];
+     if(!n.el.hidden&&Math.abs(tx-n.x)<n.half+t.half+4&&Math.abs(ty-n.y)<row){free=false;break}
+    }
+    if(!free)continue;
+    t.x=Math.round(tx);t.y=ty;t.el.classList.toggle('compact',!!type);
+    t.el.style.left=t.x+'px';t.el.style.top=ty+'px';placed=true;break;
+   }
   }
-  t.el.style.left=Math.round(t.x)+'px';t.el.style.top=Math.max(h,Math.round(t.y))+'px';
+  t.el.hidden=!placed;
  }
 }
 function hud(a,now){
+ if(hintPending&&a[31]===mode&&a[30]===serial){
+  hintPending=false;
+  const bar=$('tourHint');
+  bar.textContent=touch?'视角切换镜头 · 更多里可回放、鸣笛、闪灯':'Tab 换视角　·　I 行车回放　·　E 鸣笛　·　X 闪灯　·　Z 双闪';
+  bar.hidden=false;
+  hintTimer=setTimeout(()=>bar.hidden=true,5000);
+ }
  if(now>noticeAt)txt('toast','');
  const multi=isMulti();
  if(multi){

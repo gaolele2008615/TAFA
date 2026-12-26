@@ -66,3 +66,28 @@ function contactSound(a,t){
  }
  if(bounce){layer(273,94,.24,.18,0);layer(1320,0,.48,.16,.009,1.3)}
 }
+
+// Export taps only our procedural bus. The recorder has no microphone input,
+// and an export never changes the driver's mute preference or plays over it.
+export function exportMix(){
+ unlock();
+ if(!ctx?.createMediaStreamDestination||ctx.state!=='running'||!gain)return;
+ const sink=ctx.createMediaStreamDestination();
+ const track=sink.stream.getAudioTracks()[0];
+ if(!track||track.readyState!=='live')return;
+ let active=true,first=true;
+ function reset(){
+  gain.gain.cancelScheduledValues(ctx.currentTime);
+  gain.gain.setValueAtTime(0,ctx.currentTime);
+  lastTime=-1;
+ }
+ reset();gain.disconnect();gain.connect(sink);
+ return {track,frame(a){
+  if(!active)return;
+  if(first){lastGear=a[18];lastHit=a[10];collision=a[121];clank=a[123];first=false}
+  mix(a,false);
+ },close(){
+  if(!active)return;
+  active=false;reset();gain.disconnect();gain.connect(ctx.destination);track.stop();
+ }};
+}

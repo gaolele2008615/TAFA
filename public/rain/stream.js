@@ -185,6 +185,7 @@ export function installStreaming(paths,streams,notify,width=3,packs=[],scene,ful
   // wheel and trims only change when the player changes family.
   function car(id){add(id);add([22,23,24,23,24,24][id])}
   car(setup.car);add(21);
+  if(packs.length>=27&&(setup.course===0||setup.course===8))add(setup.course===8?25:26);
   if(setup.course===1){add(7);add(8)}
   else if(setup.course!==10)add(({2:9,3:10,9:11})[setup.course]??6);
   // Only layers that can produce a non-empty batch in RoutesBuild.

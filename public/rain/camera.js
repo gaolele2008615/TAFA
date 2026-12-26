@@ -1,16 +1,19 @@
+import {exportMix} from './motor.js?v=16';
 import {viewport} from './landscape.js?v=16';
 import {routes} from './garage.js?v=16';
 
 const $=id=>document.getElementById(id);
 const txt=(id,string)=>{if($(id).textContent!==string)$(id).textContent=string};
 const viewNames=['驾驶位','跟车','越肩','高位'];
-const message='切换视角或慢放后保存，视频不含声音。';
+const message='视频包含游戏声音，不录麦克风。';
 const stamp=n=>Math.max(n,0).toFixed(1)+' s';
 // No stream exists during driving. The encoder only sees the replay
 // canvas, so names, browser UI, the microphone and the desktop stay out.
-function format(){
+function format(audio=false){
  if(!window.MediaRecorder||!$('track').captureStream)return '';
  try{
+  if(audio)return ['video/mp4;codecs=avc3.42E01E,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']
+   .find(type=>MediaRecorder.isTypeSupported(type))||'';
   return ['video/mp4;codecs=avc3.42E01E','video/webm;codecs=vp9','video/webm;codecs=vp8','video/mp4','video/webm']
    .find(type=>MediaRecorder.isTypeSupported(type))||'';
  }catch{return ''}
@@ -78,27 +81,41 @@ export function recorder(host){
   if(!current)return;
   current.keep=keep;current.finishing=true;
   try{if(current.rec.state!=='inactive')current.rec.stop()}catch{current.keep=false}
+  current.audio?.close();
   for(const s of current.stream.getTracks())s.stop();
   if(!keep){
    session=null;uiSaving(false);txt('filmNote','已取消视频保存。');
   }
  }
- function save(){
+ function retrySilent(current){
+  if(session!==current)return;
+  stop(false);
+  if(opened&&current.audio&&!document.hidden)save(true);
+  else txt('filmNote','视频编码失败，已停止保存。');
+ }
+ function save(silent=false){
   if(session){stop(false);return}
-  const type=format();
+  let type=format();
   if(!type){txt('filmNote','此浏览器暂不支持视频导出，仍可回看和慢放。');return}
   releaseFile();
-  let stream;
+  let stream,audio;
   try{
    stream=$('track').captureStream(30);
    if(!stream.getVideoTracks().length)throw Error('missing video track');
-   const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:6500000});
+   const combined=!silent&&format(true);
+   if(combined){
+    try{audio=exportMix()}catch{}
+    if(audio){stream.addTrack(audio.track);type=combined}
+   }
+   const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:6500000,...(audio?{audioBitsPerSecond:128000}:{})});
    const chunks=[];
-   const current=session={rec,stream,keep:true,finishing:false};
+   const current=session={rec,stream,audio,keep:true,finishing:false};
    rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
-   rec.onerror=()=>{if(session===current){stop(false);txt('filmNote','视频编码失败，已停止保存。')}};
+   rec.onerror=()=>retrySilent(current);
    rec.onstop=()=>{
     if(session!==current)return;
+    if(audio&&current.keep&&!chunks.length){retrySilent(current);return}
+    audio?.close();
     for(const t of stream.getTracks())t.stop();
     session=null;uiSaving(false);
     if(!opened||!current.keep||!chunks.length){txt('filmNote','未能保存视频，请重试。');return}
@@ -107,14 +124,15 @@ export function recorder(host){
     uri=URL.createObjectURL(blob);
     download.href=uri;download.download='Rainline-'+new Date().toISOString().replace(/[:.]/g,'-')+(mime.includes('mp4')?'.mp4':'.webm');
     download.hidden=false;
-    txt('filmNote','已生成 '+(blob.size/1e6).toFixed(1)+' MB。若未自动保存，请点右侧下载。');
+    txt('filmNote',(audio?'已生成有声视频 ':'浏览器不支持录音，已生成无声视频 ')+(blob.size/1e6).toFixed(1)+' MB。若未自动保存，请点右侧下载。');
     try{download.click()}catch{}
    };
    // Seek and render the first pose before arming capture. This avoids
    // stale menu/last frames when the user saves from the end of the film.
    rate=0;seek(0);uiSaving(true);txt('filmNote','正在准备视频…');
   }catch{
-   session=null;uiSaving(false);stream?.getTracks().forEach(t=>t.stop());
+   session=null;uiSaving(false);audio?.close();stream?.getTracks().forEach(t=>t.stop());
+   if(audio){save(true);return}
    txt('filmNote','浏览器暂时无法录制当前画面。');
   }
  }
@@ -129,6 +147,12 @@ export function recorder(host){
    return true;
   }
   entered=true;at=a[148];
+  if(session?.rec.state==='recording'&&!session.finishing&&session.audio){
+   try{
+    if(session.audio.track.readyState!=='live'){retrySilent(session);return true}
+    session.audio.frame(a);
+   }catch{retrySilent(session);return true}
+  }
   if(waiting)waiting=false;
   if(at>=span-.003&&rate>0){
    rate=0;if(session&&!session.finishing)stop(true);
@@ -140,8 +164,8 @@ export function recorder(host){
     if(!opened||session!==current)return;
     try{
      current.rec.start(1000);current.finishing=false;rate=selected;
-     txt('filmNote','正在保存无声视频，请保持此页面可见。');
-    }catch{stop(false);txt('filmNote','当前浏览器无法启动视频编码。')}
+     txt('filmNote',current.audio?'正在保存有声视频，请保持页面可见。':'浏览器不支持录音，正在保存无声视频。');
+    }catch{retrySilent(current)}
    });
   }
   if(now-drawTime>33||rate===0&&at>=span){paint();drawTime=now}
@@ -161,7 +185,7 @@ export function recorder(host){
  $('filmPlay').onclick=toggle;$('filmView').onclick=camera;
  $('filmRestart').onclick=()=>{seek(0);setSpeed(selected)};
  $('filmHit').onclick=()=>{seek(hit-1);setSpeed(.5)};
- $('filmClose').onclick=()=>close();$('filmSave').onclick=save;
+ $('filmClose').onclick=()=>close();$('filmSave').onclick=()=>save();
  for(const b of speeds)b.onclick=()=>setSpeed(Number(b.dataset.speed));
  document.addEventListener('visibilitychange',()=>{
   if(opened&&document.hidden){

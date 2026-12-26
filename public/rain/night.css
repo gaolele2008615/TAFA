@@ -169,3 +169,22 @@ body.replaying #hud,body.replaying #tools{display:none!important}
 @media(max-width:679px) and (orientation:landscape){
  #lobby.cq:before{background-size:min(81%,146vh) auto;background-position:right 3px}
 }
+#hud #driverStatus{z-index:3}
+#hud #ranking:not(:empty){background:#0d1a24}
+#hud #tags{position:absolute;inset:0;z-index:1;pointer-events:none}
+#hud #tags .tag{line-height:16px;box-sizing:border-box}
+#hud #tags .compact{border:2px solid #12212c;background:var(--paint);font-size:0;padding:0;width:16px;height:10px;border-radius:8px;color:transparent}
+#tourHint{position:absolute;top:80px;left:50%;transform:translateX(-50%);border-radius:18px;padding:7px 14px;color:#fff;background:#0a1926e8;font-size:13px;white-space:nowrap;pointer-events:none;animation:fadeHint 5s both}
+@keyframes fadeHint{0%,100%{opacity:0}6%,82%{opacity:1}}
+.touch #tourHint{top:calc(var(--st,0px) + 55px);font-size:11px;padding:5px 9px}
+.touch #hud #driveTray{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(420px,91vw);gap:5px}
+.touch #hud #driveTray.tour .tripKeys{display:contents}
+.touch #hud #driveTray button{min-width:0;padding:0 5px;height:clamp(32px,10vh,44px)}
+.touch #hud #driveTray[hidden],#tourHint[hidden],#hud:has(#driveTray:not([hidden])) #tourHint{display:none}
+.touch #live{gap:5px}
+.touch #live button{min-width:44px;min-height:34px}
+.touch body.play:not(.displayMode) #tools #full{display:none}
+.touch body.play:not(.displayMode) #live{right:auto;left:max(var(--sl),2vw);top:calc(var(--st,0px) + 9px)}
+.touch body.play:not(.displayMode) #tools{top:calc(var(--st,0px) + 9px)}
+.touch body.play:not(.displayMode) #live button{flex:none;min-width:44px}
+.touch #hud #driveTray{top:calc(var(--st,0px) + 52px);width:min(412px,70vw)}
