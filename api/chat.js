@@ -24,6 +24,7 @@ export function safeAnswer(text){
  if(!clean.trim()||sensitive(clean)||unsafe.test(clean)||/\x60{3}|<iframe|<\/?script/i.test(clean))return null
  return clean
 }
+const limitNote='天美小印用的是网站作者的 DeepSeek 账号。为了不让作者的钱包空空，提问次数设了上限 🥹\n\n'
 let calls=[],busy=0
 const cache=process.env.VERCEL?getCache({namespace:'tafa-assistant-v1'}):null
 // Best-effort regional counters, no prompts or raw IP addresses stored.
@@ -69,7 +70,7 @@ export default async function chat(req,res){
  if(messages.some(m=>sensitive(m.content)||unsafe.test(m.content)||(m.role==='user'&&personal.test(m.content))))return fail(400,'为保护隐私与网站安全，这条消息未发送。请去掉敏感信息或换个问题。')
  const now=Date.now()
  calls=calls.filter(t=>now-t<60000)
- if(busy>=3||calls.length>=10)return fail(429,'提问次数已达上限，请稍后再试')
+ if(busy>=3||calls.length>=10)return fail(429,limitNote+'请稍后再试呀！')
  busy++;calls.push(now)
  const abort=new AbortController()
  res.on('close',()=>abort.abort())
@@ -79,7 +80,7 @@ export default async function chat(req,res){
   return r.json()
  }
  try{
-  try{if(!await reserve(req,now))return fail(429,'已达到提问上限，请稍后或明天再试')}
+  try{if(!await reserve(req,now))return fail(429,limitNote+'请稍后或明天再来问我吧！')}
   catch{return fail(503,'服务暂时繁忙，请稍后再试')}
   const context='\n北京时间日期 '+new Date().toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'})+'；浏览页面 '+page+(search?
    '。已启用智能搜索。对需要核实的具体事实、时效、官网资料、校区及追问，主动联网查证，必要时用不同关键词检索并对照原始页面。站内体验问题可直接用指南。':
