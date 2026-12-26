@@ -1,0 +1,10 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>天美小印 · 额度确认</title>
+<body style="font:18px system-ui;text-align:center;padding-top:20vh"><p>正在确认…</p><a href="/">返回校园指南</a><script>
+const dayGrant=location.hash.slice(1)
+history.replaceState(null,'',location.pathname)
+const ask=data=>fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+;(async()=>{
+if(dayGrant)await ask({dayGrant})
+document.querySelector('p').textContent=await (await ask({checkGrant:true})).text()
+})()
+</script></body></html>
