@@ -1,0 +1,171 @@
+/* The route picker, cruise controls and replay share the garage colour scale.
+   landscape.js re-evaluates these breakpoints for a portrait-locked phone. */
+#home #actions{grid-template-columns:1.38fr 1fr .83fr .87fr;gap:5px}
+#home #actions button{grid-column:auto;padding-inline:2px;gap:.3em;font-size:14px}
+#home #friendActions{grid-template-columns:1.42fr 1fr 1fr;gap:5px}
+#home #friendActions button{white-space:nowrap;gap:5px}
+#home #cup,#tools #training{color:#ffda81}
+#home #cup{background:#403425ed;border-color:#e5bd713d}
+#home #cup:hover{background:#57472a}
+#home #actions #cruise{font-weight:800;font-size:16px}
+body.play #training,.inRoom #training,#lobby:has(#loading:not([hidden]))~#tools #training{display:none}
+#nightDesk[open],#panel[open]{
+ display:flex;flex-direction:column;overflow:hidden;max-height:85vh;max-height:85dvh;
+ padding:0;outline:0;background:#0c1b26fa;border:1px solid #68859265;
+ border-top:3px solid var(--gold);border-radius:5px;box-shadow:0 18px 95px #02091299;
+ width:min(92vw,522px);max-width:none
+}
+#nightDesk[open]{width:min(92vw,498px)}
+.deskTop,#deskButtons,#roomTrip,#bendChoices,#warmRow,.deskRow,#legRows label,
+.filmLine,.filmButtons,.filmInfo,.filmTail,#movieSpeeds,#driveTray,.tripKeys{display:flex;align-items:center;gap:9px}
+.deskTop,#panel .eyebrow,#panel h2,#panelActions,#deskButtons{flex-shrink:0}
+.deskTop{justify-content:space-between;padding:20px 24px 7px}
+.deskTop small{font:600 12px/1.7 Meter;letter-spacing:.17em;color:var(--gold)}
+#nightDesk h2,#panel h2{margin:0;line-height:1.35;font-size:24px}
+#deskClose{width:40px;height:40px;padding:0;font:400 26px/1 Meter;background:#31424e60}
+#deskBody,#panel #results{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;padding:0 24px}
+#deskLead,#assistInfo,#planAlert,.filmTail,#warmHint{font-size:13px;line-height:1.6;color:#bfd3e0}
+#deskLead{margin:3px 0 16px}
+.deskRow{margin:10px 0;gap:14px}
+.deskRow>span{min-width:62px;color:#e0f3f7;font-size:14px}
+.deskRow .choices button{min-height:36px;height:40px}
+#assistInfo{margin:0 0 5px;padding-left:76px}
+#planAlert{color:var(--gold)}
+#legRows label{position:relative;isolation:isolate;background:#1a2c39;margin:5px 0;overflow:hidden;border-radius:3px}
+#legRows label i{height:54px;width:29%;background-position:center;background-size:cover;opacity:.86}
+#legRows label b{font:600 16px Meter;color:var(--gold);padding-left:7px}
+#legRows select{flex:1;font:inherit;font-size:16px;color:white;height:45px;background:#1a2c39;border:0;padding:0 8px;margin-right:10px;cursor:pointer}
+#bendChoices{margin:15px 0}
+#bendChoices button{flex:1;display:grid;justify-items:start;justify-content:start;gap:1px;min-height:62px;padding:8px 14px;background:#1d3849;border-left:3px solid #52ced1}
+#bendChoices button:hover{background:#264f67}
+#bendChoices span{color:#a5cada;font-size:12px}
+#warmRow{line-height:1.4;font-size:14px;padding:12px 0 2px;border-top:var(--border);cursor:pointer}
+#warm{width:17px;height:17px;accent-color:var(--gold)}
+#warmHint{display:block;font-size:12px}
+#deskButtons,#panelActions{margin:0;padding:17px 24px 20px;display:flex;gap:7px;flex-wrap:wrap}
+#deskButtons button,#panelActions button{flex:1;padding:0 10px;height:44px;white-space:nowrap}
+#nightDesk[data-kind=friends] #deskButtons button{padding-inline:6px}
+#roomTrip{font-size:13px;color:#d3e4ef;justify-content:space-between}
+#roomSetup{height:30px;padding:0 10px;color:var(--gold);font-size:13px}
+#panel .eyebrow{padding:22px 24px 4px;color:var(--gold);font-size:14px}
+#panel h2{padding:0 24px 12px}
+#panel #results{margin:0;white-space:pre-line;overflow-wrap:anywhere;font-size:15px;line-height:1.8;color:#e4f3fa;font-variant-numeric:tabular-nums}
+#panel[data-kind=results] #results{white-space:pre-wrap}
+#live #journey[aria-expanded=true],#driveTray button[aria-pressed=true]{background:var(--gold);color:#162632}
+#driveTray{
+ position:absolute;top:calc(clamp(15px,3vh,36px) + 47px);left:50%;transform:translateX(-50%);
+ z-index:5;max-width:min(92vw,860px);gap:4px;padding:6px;background:#091826e8;
+ border:1px solid #99b3d345;border-radius:6px;pointer-events:auto
+}
+#driveTray:not(.tour) .tripKeys{display:none}
+#driveTray .tripKeys{gap:4px}
+#driveTray button{height:40px;font-size:14px;padding:0 11px;background:#213a4b;white-space:nowrap;touch-action:none}
+#driveTray button:hover{background:#345164}
+#driveTray #beep:active,#driveTray #flash:active{background:#ba7910}
+#driveTray #openFilm{color:#ffda81}
+#turnCoach,#hazardLight{position:absolute;left:50%;bottom:13.4%;transform:translateX(-50%);padding:7px 13px;
+ background:#071726d9;color:#ffda77;border-radius:4px;font-size:14px}
+#hazardLight{letter-spacing:.2em;animation:amber .75s steps(1) infinite}
+@keyframes amber{50%{color:#b6a784}}
+body.replaying #hud,body.replaying #tools{display:none!important}
+#film{position:fixed;inset:0;z-index:9;display:flex;flex-flow:column;justify-content:space-between;align-items:center;
+ padding:calc(var(--st,0px) + 20px) max(3vw,var(--sr,0px)) calc(var(--sb,0px) + 25px) max(3vw,var(--sl,0px));pointer-events:none;
+ background:linear-gradient(#050e2090,transparent 17%,transparent 62%,#030a1199);font-variant-numeric:tabular-nums}
+#film.clean{opacity:0}
+#film .filmInfo,#transport{width:min(100%,820px);pointer-events:auto}
+.filmInfo{gap:15px;text-shadow:0 2px 12px #000}
+.filmInfo strong{font-size:19px}
+#filmPlace{color:#cde3ee;font-size:14px}
+#filmClose{margin-left:auto;background:#05131edb;color:white}
+#transport{padding:13px 18px 10px;background:#0a1a25f2;border-top:2px solid var(--gold);border-radius:4px}
+.filmLine{gap:15px}
+.filmLine output{font:600 16px Meter;min-width:48px;color:#e8f6fd}
+.filmLine output:last-child{text-align:right}
+#scrub{flex:1;height:33px;position:relative;cursor:pointer;touch-action:none}
+#scrub:before,#scrub i,#scrub b,#scrub em{position:absolute;top:50%;transform:translateY(-50%);display:block;pointer-events:none}
+#scrub:before,#scrub i{content:"";background:#465965;left:0;right:0;height:5px;border-radius:5px}
+#scrub i{right:auto;background:var(--gold)}
+#scrub b{height:14px;width:14px;margin-left:-7px;background:#f3fcff;border-radius:50%;z-index:2}
+#scrub em{height:16px;width:3px;background:#ff8067}
+#film button{height:40px;white-space:nowrap;padding-inline:12px;font-size:14px}
+.filmButtons{justify-content:space-between;margin:7px 0;gap:5px}
+#movieSpeeds{gap:2px;margin-inline:auto}
+#movieSpeeds button{min-width:46px;padding-inline:9px}
+#movieSpeeds [aria-pressed=true]{background:#dcf1fc;color:#102634}
+#filmSave{color:#ffdb88;border-color:#d299537a}
+.saving #filmSave{color:#ffae83}
+.saving #scrub{cursor:wait}
+.filmTail{min-height:21px;font-size:13px}
+#filmDownload{color:var(--gold);margin-left:auto;white-space:nowrap}
+@media (min-width:1230px) and (max-width:1450px){
+ #places button{padding-left:6px;font-size:14px}
+ #places small{font-size:10px;letter-spacing:0}
+ #places button em{font-size:9px;line-height:16px}
+}
+@media (max-height:550px),(max-width:760px){
+ #tools #training,#home #actions button,#home #actions #cruise,#home #friendActions button{font-size:13px}
+ #tools #training{padding-inline:6px}
+ #home #actions #cruise em,#home #actions .arrow,#friendSeats{display:none}
+ #home #friendActions{grid-template-columns:repeat(3,1fr)}
+ .deskTop{padding:10px 16px 2px}
+ .deskTop small{display:none}
+ #deskClose{height:34px;width:34px}
+ #deskBody,#panel #results{padding:0 16px}
+ #deskLead{margin:3px 0 8px}
+ #deskLead,#assistInfo,#planAlert{font-size:12px}
+ #nightDesk h2,#panel h2{font-size:19px}
+ #panel h2{padding:0 16px 6px}
+ #panel .eyebrow{padding:12px 16px 3px;font-size:12px}
+ #panel #results{font-size:13px;line-height:1.58}
+ #deskButtons,#panelActions{padding:9px 16px 12px}
+ #deskButtons button,#panelActions button{font-size:14px;height:39px;padding-inline:6px}
+ .deskRow{margin:6px 0}
+ .deskRow .choices button{height:36px}
+ #bendChoices{margin:7px 0}
+ #bendChoices button{min-height:51px;padding:4px 9px;font-size:14px}
+ #warmRow{padding-top:7px}
+ #legRows label i,#legRows select{height:36px}
+ #legRows select{font-size:16px}
+ #film{padding-top:calc(var(--st,0px) + 8px);padding-bottom:calc(var(--sb,0px) + 8px)}
+ #transport{padding:3px 11px 6px}
+ #film button{font-size:13px;padding-inline:9px;height:36px}
+ .filmButtons{margin-top:1px;gap:4px}
+ #movieSpeeds button{min-width:35px}
+ .filmTail{font-size:12px}
+ #driveTray{top:calc(var(--st,0px) + 49px);gap:3px;max-width:94vw}
+ #driveTray button{font-size:13px;padding:0 8px;height:37px}
+ #turnCoach,#hazardLight{bottom:6%;font-size:12px;padding:5px 8px;white-space:nowrap}
+ #driveTray.tour + #turnCoach{display:none}
+}
+@media(max-width:735px){
+ #driveTray.tour{display:grid;grid-template-columns:1fr 1fr}
+ #driveTray.tour .tripKeys{grid-column:1/-1;justify-content:center}
+ #driveTray.tour button{padding-inline:5px;font-size:12px}
+ #driveTray.tour .tripKeys button{flex:1}
+ #home #actions button,#home #actions #cruise{font-size:12px}
+ #tools #training{padding-inline:5px}
+ #film button{padding-inline:6px}
+ .filmButtons{flex-wrap:wrap}
+ #movieSpeeds{margin:0}
+}
+@media(max-width:580px){
+ #tools #training{font-size:12px}
+ #driveTray.tour .tripKeys{display:grid;grid-template-columns:repeat(4,1fr)}
+ .filmButtons{justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){#hazardLight{animation:none}}
+#legRows label i{background-image:var(--road,linear-gradient(135deg,#264352,#142231))}
+#places button[data-index="4"]{font-size:clamp(12px,1vw,16px)}
+@media(max-height:540px) and (orientation:landscape){
+ #garage:has(#roomTrip:not([hidden])){grid-template-rows:auto auto auto auto auto}
+ #garage #roomTrip{grid-column:1;gap:4px;font-size:12px}
+ #garage:has(#roomTrip:not([hidden])) #members{grid-row:1/6}
+ #garage #roomSetup{height:29px;font-size:12px;padding-inline:6px}
+}
+/* The arch and the complete vehicle share the space beside the mobile controls. */
+@media(max-height:489px) and (orientation:landscape) and (min-width:680px){
+ #lobby.cq:before{background-size:min(92%,197vh,calc(160% - 526px)) auto;background-position:right 8%}
+}
+@media(max-width:679px) and (orientation:landscape){
+ #lobby.cq:before{background-size:min(81%,146vh) auto;background-position:right 3px}
+}

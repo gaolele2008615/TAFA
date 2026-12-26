@@ -1,5 +1,12 @@
-const mapCount=10,carCount=6,seatCount=6;
-const message={legacy:'房间内有旧版车手，请让对方刷新游戏，或改用其他车辆',version:'请刷新页面更新游戏版本',missing:'没有找到房间，请检查房间码',racing:'此房间正在比赛，请等房主返回准备区',full:'房间已有 6 人',expired:'座位已释放，请重新加入',busy:'当前房间已满，请稍后重试',owner:'只有房主可以操作',wait:'至少两位车手载入完毕后才能开始',
+const mapCount=11,carCount=6,seatCount=6,allCars=(1<<carCount)-1;
+const controls=new Set(['start','course','traffic','day','rain','retire','reset','next','newCup','name']);
+const modernRoom=r=>r&&(r.kind==='cruise'||r.kind==='cup'||r.course>=10);
+const circular=r=>r?.kind==='cruise'&&(r.course===4||r.course===10);
+const shortArc=d=>d-Math.round(d/3000)*3000;
+const pulsePeriod=650,latePulse=1250;
+const message={routes:'请选择三条不同的赛道，并将当前赛道设为首站',locked:'这届锦标赛已发车，下一届再加入吧',
+ next:'本场已经结算，请前往下一站',preparing:'请等待房内车手都载入完毕',
+ legacy:'房间内有旧版车手，请让对方刷新游戏，或改用其他车辆',version:'请刷新页面更新游戏版本',missing:'没有找到房间，请检查房间码',racing:'此房间正在比赛，请等房主返回准备区',full:'房间已有 6 人',expired:'座位已释放，请重新加入',busy:'当前房间已满，请稍后重试',owner:'只有房主可以操作',wait:'至少两位车手载入完毕后才能开始',
  legacySeats:'旧版车手在房时最多 4 人，请让对方刷新页面更新游戏',
  name:'请输入含汉字、字母或数字的车手名，留空可自动分配',slowName:'改名太快，请稍后重试',namePhase:'回到准备区后才能修改车手名'};
 const time=()=>performance.now(),epoch=()=>performance.timeOrigin+time();
@@ -7,7 +14,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export class Room{
  constructor(event){
-  this.event=event;this.id=-1;this.state=null;this.tracks=new Map();this.contacts=[];
+  this.event=event;this.id=-1;this.state=null;this.bySeat=Array(seatCount);this.tracks=new Map();this.contacts=[];
   this.offset=0;this.best=Infinity;this.rtt=140;this.jitter=0;this.tries=this.ack=this.seen=0;
   this.wake=()=>{if(!document.hidden&&!this.closing){
    if(this.current){
@@ -22,11 +29,24 @@ export class Room{
  send(m){
   if(m.t==='name'&&this.canRename===false){this.event('info',message.version);return false}
   if(this.current&&this.ws?.readyState===1&&this.ws.bufferedAmount<(m.t==='car'?4096:16384)){
+   if(m.round===undefined&&this.state&&controls.has(m.t))m={...m,round:this.state.round};
    this.ws.send(JSON.stringify(m));return true;
   }
   return false;
  }
- open(params){this.params=params;this.closing=false;this.dial(false)}
+ open(params){
+  this.params={...params};this.loadedMask=params.loaded?(params.mask??allCars):0;
+  this.loadedCourse=params.loaded?params.course:undefined;this.closing=false;this.dial(false);
+ }
+ loadState(){
+  return {loaded:!!this.params.loaded,mask:this.loadedMask,course:this.loadedCourse,round:this.state?.round};
+ }
+ flushReady(){
+  // Completion can coincide with a socket swap or a saturated send
+  // buffer. Keep the loaded assets and retry on the next heartbeat.
+  this.readyQueued=!this.send({t:'ready',...this.loadState()});
+  return !this.readyQueued;
+ }
  // Negotiate a replacement before the 300 s host cutoff. Keep the active
  // socket and all interpolation buffers until the new seat is acknowledged.
  dial(swap){
@@ -37,14 +57,14 @@ export class Room{
   this.next=w;
   const expired=()=>{if(this.next===w){this.next=null;w.close();this.retryLater(this.current)}};
   let watchdog=setTimeout(expired,10000);
-  let sentAt=time(),sentReady=false,offer=null;
+  let sentAt=time(),sentReady=false,sentMask,offer=null;
   w.onopen=()=>{
    if(w!==this.next||this.closing){w.close();return}
    sentAt=time();
-   const hello=this.token?{t:'join',code:this.code,token:this.token,loaded:this.params.loaded,swap,handoff:1,ack:this.ack,round:this.state?.round}:this.params;
-   sentReady=!!hello.loaded;
+   const hello=this.token?{t:'join',code:this.code,token:this.token,...this.loadState(),swap,handoff:1,ack:this.ack}:this.params;
+   sentReady=!!hello.loaded;sentMask=hello.mask??allCars;
    const target=swap&&time()<this.gatherUntil?this.destination:undefined;
-   w.send(JSON.stringify({...hello,version:3,maps:mapCount,cars:carCount,seats:seatCount,group:1,target}));
+   w.send(JSON.stringify({...hello,version:3,edition:16,maps:mapCount,cars:carCount,seats:seatCount,group:1,target}));
   };
   w.onmessage=e=>{
    if(this.closing||w!==this.ws&&w!==this.next)return;
@@ -60,11 +80,12 @@ export class Room{
      // A running race may straddle a deployment. Never transfer a new
      // course or car to an older worker that cannot simulate it.
      const seats=m.seats??4;
+     if(modernRoom(this.state)&&m.edition!==16){w.close();return}
      if(this.state&&(this.state.seats>seats||this.state.course>=(m.maps??9)||
         this.state.players.some(p=>p.id>=seats||p.car>=(m.cars??5)))){w.close();return}
      w.to=m.to;
      clearTimeout(watchdog);watchdog=setTimeout(expired,16000);
-     if(!this.send({t:'candidate',to:m.to,ref:m.ref,seats}))w.close();
+     if(!this.send({t:'candidate',to:m.to,ref:m.ref,seats,edition:m.edition}))w.close();
      return;
     }
     if(m.t==='prepared'&&m.id===w.checkpoint){
@@ -79,8 +100,8 @@ export class Room{
      if(!swap||offer||this.id!==m.id||this.code!==m.code||this.token!==m.token){w.close();return}
      // Receiving an offer proves the new downlink works. Keep the old
      // link serving the driver until the server accepts this confirmation.
-     offer=m;sentReady=!!this.params.loaded;
-     w.send(JSON.stringify({t:'activate',round:this.state?.round,ack:this.ack,loaded:sentReady}));
+     offer=m;sentReady=!!this.params.loaded;sentMask=this.loadedMask;
+     w.send(JSON.stringify({t:'activate',...this.loadState(),ack:this.ack}));
      return;
     }
     if(m.t==='active'&&offer){m={...offer,now:m.now};offer=null}
@@ -88,7 +109,9 @@ export class Room{
     m.seats??=this.state?.seats??4;
     // Old workers defaulted unknown selections to index 0. Release a
     // newly allocated seat instead of silently starting the wrong race.
-    if(!this.token&&((this.params.t==='create'&&m.course!==(this.params.course??0))||m.car!==(this.params.car??0))){
+    m.kind??='race';m.traffic??=0;m.mask??=allCars;m.cup??=null;
+    if(!this.token&&((this.params.t==='create'&&
+      (m.course!==(this.params.course??0)||m.kind!==(this.params.kind??'race')))||m.car!==(this.params.car??0))){
      w.send(JSON.stringify({t:'leave'}));this.fail(message.version);return;
     }
     clearTimeout(watchdog);clearTimeout(this.retry);clearTimeout(this.renew);clearTimeout(this.notice);
@@ -99,12 +122,16 @@ export class Room{
     this.id=m.id;this.token=m.token;this.code=m.code;this.tries=0;
     if(first)this.offset=m.now-performance.timeOrigin-(arrived+sentAt)*.5;
     this.best=Infinity;
-    if(first)this.event('welcome',m);
+    if(first){
+     if(this.params.loaded)this.loadedCourse=m.course;
+     this.event('welcome',m);
+    }
     else if(paused)this.event('info','已回到原车位');
     // Loading may finish on the old socket while the replacement is in flight.
-    if(!sentReady&&this.params.loaded)this.send({t:'ready'});
+    if((!sentReady||sentMask!==this.loadedMask)&&this.params.loaded)this.flushReady();
     this.probed=-Infinity;this.swapAfter=0;this.unanswered=null;
-    clearInterval(this.heartbeat);this.heartbeat=setInterval(()=>this.pulse(false),650);
+    this.pulsed=arrived;this.idleFloor=this.waitFloor=this.clockFloor=0;
+    clearInterval(this.heartbeat);this.heartbeat=setInterval(()=>this.pulse(false),pulsePeriod);
     this.renew=setTimeout(()=>this.dial(true),clamp(m.renew||249000,120000,268000));
     this.pulse();return;
    }
@@ -142,8 +169,11 @@ export class Room{
     this.event('info',message[m.code]||'请稍后重试');return;
    }
    if(m.t==='pong'){
-    const dt=arrived-m.echo;if(dt<0||dt>5000)return;
+    const dt=arrived-m.echo;if(!Number.isFinite(m.echo)||dt<0)return;
     if(this.unanswered!=null&&m.echo>=this.unanswered)this.unanswered=null;
+    // WebSocket callbacks can run either side of a delayed timer. A queued
+    // pong confirms receipt but its queueing delay is not network RTT.
+    if(dt>5000||m.echo<this.clockFloor||arrived-this.pulsed>latePulse)return;
     const first=!isFinite(this.best);
     this.jitter=first?0:.8*this.jitter+.2*Math.abs(dt-this.rtt);
     this.rtt=first?dt:.78*this.rtt+.22*dt;
@@ -154,7 +184,14 @@ export class Room{
     }
     return;
    }
+   if(m.t==='progress'){
+    if(m.round!==this.state?.round)return;
+    const p=this.bySeat[m.id];
+    if(p&&!p.ready){p.progress=m.progress;this.event('progress',this.state)}
+    return;
+   }
    if(m.t==='room'){
+    m.kind??='race';m.traffic??=0;m.mask??=allCars;m.cup??=null;
     this.canRename=m.seats!=null;
     m.seats??=4;
     if(![4,seatCount].includes(m.seats)||m.players.some(p=>!Number.isInteger(p.id)||p.id<0||p.id>=m.seats)){
@@ -162,11 +199,20 @@ export class Room{
     }
     if(this.state?.round!==m.round){
      this.tracks.clear();this.contacts.length=0;this.ack=this.seen=0;
+     this.progressAt=-Infinity;this.spawnPose=null;this.review=false;this.station=0;
+     if(this.params.loaded&&this.loadedCourse!==m.course)this.params.loaded=false;
     }
-    for(const id of this.tracks.keys())if(!m.players.some(p=>p.id===id))this.tracks.delete(id);
+    // A reused seat can appear anywhere in the roster. Index once per
+    // snapshot for the high-frequency car, horn and lamp paths.
+    this.bySeat.fill(undefined);
+    for(const p of m.players)this.bySeat[p.id]=p;
+    for(const id of this.tracks.keys())if(!this.bySeat[id])this.tracks.delete(id);
     this.state=m;
+    const me=this.bySeat[this.id];
+    if(m.kind==='cruise'&&me?.ready&&me.spawn)this.spawnPose=me.d;
+    if(me&&!me.ready&&!this.needs(m))this.flushReady();
     for(const p of m.players)if(p.id!==this.id){
-     if(!p.online||p.finish)this.tracks.delete(p.id);
+     if(!p.online||p.finish||m.kind==='cruise'&&!p.ready)this.tracks.delete(p.id);
      else this.push(p.id,p.d,p.at||m.now,p.flow);
     }
     this.event('room',m);return;
@@ -175,13 +221,14 @@ export class Room{
    if(m.t==='impact'){
     if(m.seq<=this.seen)return;
     this.seen=m.seq;
+    if(this.review){this.ack=m.seq;return}
     if(this.contacts.length>=12)this.ack=this.contacts.shift().seq;
     this.contacts.push(m);return;
    }
    if(m.t==='car'){
-    const p=this.state?.players.find(v=>v.id===m.id);
+    const p=this.bySeat[m.id];
     if(p){
-     p.d=m.d;p.lights=m.lights;p.car=m.car;p.wear=m.wear;p.bends=m.bends;p.at=m.at;p.flow=m.flow;
+     p.review=!!m.review;p.spawn=false;p.d=m.d;p.lights=m.lights;p.signal=m.signal||0;p.car=m.car;p.wear=m.wear;p.bends=m.bends;p.at=m.at;p.flow=m.flow;
      this.push(m.id,m.d,m.at||m.now,m.flow);
     }
    }
@@ -211,7 +258,19 @@ export class Room{
  }
  pulse(force=true){
   if(!this.current)return;
-  const now=time(),age=now-this.last;
+  if(this.readyQueued&&this.params.loaded)this.flushReady();
+  const now=time(),gap=now-this.pulsed;
+  this.pulsed=now;
+  if(gap>latePulse){
+   // A shader compile can park JS for many seconds while TCP stays live.
+   // Do not charge the network for time JS could not dispatch replies.
+   // Count one heartbeat even on repeated delays so loss still trips.
+   const blocked=gap-pulsePeriod;
+   this.idleFloor=Math.min(now,Math.max(this.last,this.idleFloor)+blocked);
+   if(this.unanswered!=null)this.waitFloor=Math.min(now,Math.max(this.unanswered,this.waitFloor)+blocked);
+   this.clockFloor=now;force=true;
+  }
+  const age=now-Math.max(this.last,this.idleFloor);
   const driving=this.state?.phase==='run'&&!document.hidden;
   // An open TCP socket may silently stop delivering frames. Probe it early
   // during a race. Keep the normal ping budget when cars are moving.
@@ -221,7 +280,7 @@ export class Room{
   // does not prove delivery. Keep the oldest unanswered probe until
   // an echo on this very socket confirms the return path.
   const noReturn=driving&&this.unanswered!=null&&
-    now-this.unanswered>clamp(3040+4*this.rtt+5*this.jitter,3250,11000);
+    now-Math.max(this.unanswered,this.waitFloor)>clamp(3040+4*this.rtt+5*this.jitter,3250,11000);
   if((age>silent||noReturn)&&!this.next&&now>=this.swapAfter)this.dial(true);
   if(age>23500&&this.ws){this.ws.close();return}
   if(force||now-this.probed>=(driving?(age>=1050||this.unanswered!=null?1150:1850):3100)){
@@ -247,7 +306,10 @@ export class Room{
   let q=this.tracks.get(id)||[];
   const prev=q.at(-1);
   if(prev&&at<=prev.at)return;
-  if(prev&&(at-prev.at>535||Math.abs(d[0]-prev.d[0])>36))q=[];
+  if(prev){
+   const dz=d[0]-prev.d[0];
+   if(at-prev.at>535||Math.abs(circular(this.state)?shortArc(dz):dz)>36)q=[];
+  }
   const v=flow||[d[3]*Math.cos(d[2]),d[3]*Math.sin(d[2]),0];
   q.push({d,at,v});
   if(q.length>10)q.shift();this.tracks.set(id,q);
@@ -259,7 +321,11 @@ export class Room{
   if(out.length<176&&this.state.players.some(p=>p.id>=4)){
    if(!this.closing)this.fail(message.version);return;
   }
-  const now=this.now();
+  if(this.spawnPose){
+   const d=this.spawnPose;
+   out[7]=1;out[8]=d[0];out[9]=d[1];out[10]=d[2];out[11]=d[10];
+  }
+  const now=this.now(),loop=circular(this.state);
   while(this.contacts.length){
    const impact=this.contacts.shift();this.ack=impact.seq;
    const age=now-impact.now;
@@ -272,10 +338,13 @@ export class Room{
    if(p.wear?.length===4)out.set(p.wear,extra?extra+12:64+4*p.id);
    if(p.bends?.length===4)out.set(p.bends,extra?extra+16:96+4*p.id);
    if(p.id===this.id||!p.online||p.finish)continue;
+   if(this.loadedMask&&!(this.loadedMask&(1<<p.car)))continue;
+   if(this.state.kind==='cruise'&&this.state.phase==='run'&&!p.ready)continue;
    const q=this.tracks.get(p.id);if(!q?.length)continue;
    const last=q.at(-1),age=now-last.at;
    if(age>690&&this.state.phase==='run'&&now-this.state.at>950)continue;
-   const dist=Math.abs(last.d[0]-(this.station||0));
+   const dz=last.d[0]-(this.station||0);
+   const dist=Math.abs(loop?shortArc(dz):dz);
    // Nearby rivals are projected to contact time. Far cars run behind
    // a small adaptive buffer to avoid magnifying Wi-Fi timing noise.
    const close=clamp((22-dist)/15,0,1);
@@ -285,20 +354,64 @@ export class Room{
    const t=clamp((target-a.at)/Math.max(1,b.at-a.at),0,1);
    const i=extra||16+12*p.id;out[i]=1;out[i+11]=p.car+carCount*p.lights;
    for(let j=0;j<10;j++){
-    const delta=b.d[j]-a.d[j];out[i+1+j]=a.d[j]+(j===2?wrap(delta):delta)*t;
+    const delta=b.d[j]-a.d[j];out[i+1+j]=a.d[j]+(j===2?wrap(delta):j===0&&loop?shortArc(delta):delta)*t;
    }
    const dt=clamp((target-b.at)*.001,0,.085+.127*close);
    out[i+1]+=dt*b.v[0];out[i+2]+=dt*b.v[1];out[i+3]=wrap(out[i+3]+dt*b.v[2]);
+   if(loop&&this.state.phase==='run')out[i+1]-=3000*Math.floor(out[i+1]/3000);
    if(!extra){out[112+3*p.id]=b.v[0];out[113+3*p.id]=b.v[1];out[114+3*p.id]=age}
   }
  }
- drive(round,frame,lights){
-  this.station=frame[0];
-  const quant=n=>Math.round(n*1000)/1000;
-  this.send({t:'car',round,at:Math.round(this.now()),ack:this.ack,d:Array.from(frame.subarray(0,12),quant),
-   flow:Array.from(frame.subarray(96,99),quant),lights,wear:Array.from(frame.subarray(64,68)),bends:Array.from(frame.subarray(100,104))});
+ signal(id){
+  const p=this.bySeat[id];
+  if(!p?.online||!this.current||!p.signal||p.finish||!p.at||this.now()-p.at>700)return 0;
+  return p.signal;
  }
- ready(){this.params.loaded=true;this.send({t:'ready'})}
+ drive(round,frame,lights,signal=0,review=false){
+  const at=Math.round(this.now()),me=this.bySeat[this.id];
+  // Cars are fanned out to peers, never echoed to their sender. A room
+  // snapshot taken during playback must not leave our own badge stuck.
+  if(me&&this.state.kind==='cruise'&&this.state.round===round)me.review=!!review;
+  if(review){
+   // Never send playback telemetry. Keep the live car parked with a small
+   // heartbeat, and consume any impact that was already on the wire.
+   if(this.state?.kind!=='cruise'||this.state.round!==round)return;
+   if(this.review&&at-this.reviewAt>=0&&at-this.reviewAt<245)return;
+   this.review=true;this.contacts.length=0;this.ack=this.seen;
+   if(this.send({t:'car',round,at,ack:this.ack,review:true}))this.reviewAt=at;
+   return;
+  }
+  this.review=false;this.station=frame[0];
+  const quant=n=>Math.round(n*1000)/1000;
+  const m={t:'car',round,at,ack:this.ack,d:Array.from(frame.subarray(0,12),quant),
+   flow:Array.from(frame.subarray(96,99),quant),lights,signal:signal||undefined,wear:Array.from(frame.subarray(64,68)),bends:Array.from(frame.subarray(100,104))};
+  if(this.state?.kind==='cup'&&Number.isFinite(frame[60])&&frame[60]>0)m.best=Math.round(frame[60]*10)/10;
+  if(this.send(m)&&this.state?.round===round)this.spawnPose=null;
+ }
+ needs(state=this.state){
+  if(!state)return false;
+  const mask=state.mask??allCars;
+  return !this.params.loaded||state.course!==this.loadedCourse||(this.loadedMask&mask)!==mask;
+ }
+ ready(mask=allCars,course=this.state?.course??this.params.course){
+  if(this.closing||this.state&&this.state.course!==course||!Number.isInteger(mask)||mask<1||mask>allCars)return false;
+  const me=this.bySeat[this.id];
+  if(me&&!(mask&(1<<me.car)))return false;
+  this.loadedMask=this.params.loaded&&course===this.loadedCourse?this.loadedMask|mask:mask;
+  this.loadedCourse=course;this.params.loaded=true;
+  return this.flushReady();
+ }
+ progress(n){
+  if(!this.state||!Number.isFinite(n)||!this.current||!this.needs())return;
+  const at=time();if(at-this.progressAt<1000)return;
+  this.progressAt=at;
+  this.send({t:'progress',progress:clamp(Math.floor(n),0,99),course:this.state.course,round:this.state.round});
+ }
+ repair(){
+  if(this.review||this.state?.kind!=='cruise'||this.state.phase!=='run')return false;
+  this.contacts.length=0;this.ack=this.seen;
+  return this.send({t:'repair',round:this.state.round});
+ }
  close(){
   this.closing=true;clearTimeout(this.retry);clearTimeout(this.renew);clearTimeout(this.notice);clearInterval(this.heartbeat);
   window.removeEventListener('online',this.wake);document.removeEventListener('visibilitychange',this.wake);

@@ -1,4 +1,4 @@
-import {localX,localY} from './landscape.js?v=15';
+import {localX,localY} from './landscape.js?v=16';
 // A pair controls distance only. Dropping back to one pointer keeps
 // the survivor's current position, so the camera never jumps on lift.
 export function orbit(canvas,active,drag,zoom){

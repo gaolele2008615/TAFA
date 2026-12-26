@@ -115,7 +115,7 @@ body{min-height:100vh;min-height:100dvh}
 
 /* Route shelf. Keep the active course legible even while browsing other cards. */
 #routes{min-width:0}
-#places{grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(5px,.56vw,13px)}
+#places{grid-template-columns:repeat(11,minmax(0,1fr));gap:clamp(5px,.56vw,13px)}
 #places button{min-width:0;padding-inline:clamp(5px,.7vw,12px);white-space:nowrap;font-size:clamp(14px,1.115vw,19px);line-height:1.44}
 #places small{font-size:clamp(10px,.75vw,13px);letter-spacing:.044em}
 #places button em{position:absolute;right:0;top:0;background:#0a2531da;color:#92f2e5;font:600 10px/20px Meter;letter-spacing:.085em;padding-inline:6px}

@@ -1,12 +1,14 @@
-import {viewport} from './landscape.js?v=15';
-import {installStreaming,manifest,script} from './stream.js?v=15';
-import {testBay} from './lab.js?v=15';
-import {setup,lamps,rains,names,routes,paint,remember,setNight,sharedRoute} from './garage.js?v=15';
-import {walk} from './walk.js?v=15';
-import {Room} from './room.js?v=15';
-import {bindWheel} from './wheel.js?v=15';
-import {initIdentity,syncIdentity} from './identity.js?v=15';
-import {unlock as wakeAudio,silence as stopAudio,mix as playAudio} from './motor.js';
+import {viewport} from './landscape.js?v=16';
+import {recorder} from './camera.js?v=16';
+import {nightMenu,state as trip,coaching,cupTable,flowName} from './night.js?v=16';
+import {installStreaming,manifest,script,enterGame} from './stream.js?v=16';
+import {testBay} from './lab.js?v=16';
+import {setup,lamps,rains,names,routes,paint,remember,setNight,sharedRoute} from './garage.js?v=16';
+import {walk} from './walk.js?v=16';
+import {Room} from './room.js?v=16';
+import {bindWheel} from './wheel.js?v=16';
+import {initIdentity,syncIdentity} from './identity.js?v=16';
+import {unlock as wakeAudio,silence as stopAudio,mix as playAudio} from './motor.js?v=16';
 // Some embedded mobile browsers provide a disabled AudioContext. Gameplay
 // and the three-finger controls must remain available on those devices.
 let blocked=false;
@@ -19,7 +21,7 @@ const pad=(v,n=2)=>String(v).padStart(n,'0');
 const stamp=n=>{n=Math.max(0,Math.floor(n*100));return pad(Math.floor(n/6000))+':'+pad(Math.floor(n/100)%60)+'.'+pad(n%100)};
 let mode=0,serial=1,held=0,pulse=0,ready=false,loading,game,room=null,muted=false,low=matchMedia('(pointer:coarse)').matches;
 let scene={...setup};
-let wanted=0,frame=new Float32Array(144),sendAt=0,noticeAt=0,paintAt=0,showFps=false,round=0,dialogType='',lastStatus='',raceStarted=0;
+let wanted=0,frame=new Float32Array(176),sendAt=0,noticeAt=0,paintAt=0,showFps=false,round=0,dialogType='',lastStatus='',raceStarted=0;
 const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 document.documentElement.classList.toggle('touch',touch);
 const track=$('track'),keys={KeyW:1,ArrowUp:1,KeyS:2,ArrowDown:2,KeyA:4,ArrowLeft:4,KeyD:8,ArrowRight:8,Space:16,KeyH:32};
@@ -40,6 +42,9 @@ function showReview(now){
 }
 let carryDamage=-1,challenge=false;
 function setMode(m,reset=true){
+ film.close(false);desk.close();trip.reset();
+ if(room){trip.tour=room.state?.kind==='cruise';trip.bend=0}
+ else if(m!==1){trip.tour=false;trip.bend=0}
  showReview(false);
  if(reset){serial++;held=pulse=0;wheel.reset();lastStatus="";lastPanels.fill(0);impactPart=-1}
  if(m!==1)challenge=false;
@@ -49,11 +54,12 @@ function setMode(m,reset=true){
  document.body.classList.toggle('displayMode',m>=5);
  if(m===6){silence();lab.open()}
  if(m===5){silence();viewer.open()}
- paint();show('pause',m===1);show('raceTime',!room||isHost());show('raceRain',!room||isHost());show('help',!m);show('ranking',!!room);
+ paint();show('pause',m===1);show('raceTime',!room||isHost());show('raceRain',!room||isHost());show('help',!m);show('ranking',!!room);desk.refresh();
  show('pace',false);show('pacePoint',false);show('slip',false);show('count',false);txt('toast','');txt('hint','');txt('raceRain',rains[setup.rain]);clearPanel();
  if(m){track.focus({preventScroll:true});fit()}else silence();
 }
 function home(msg=''){
+ document.body.classList.remove('inRoom');
  requestId++;room?.close();room=null;round=0;wanted=0;setMode(0);syncIdentity('',false);
  show('home',true);show('actions',true);show('garage',false);show('loading',false);show('join',false);show('demo',true);
  paint();txt('status',msg);txt('code','');$('code').value='';
@@ -62,16 +68,17 @@ function home(msg=''){
 function fit(){
  if(viewport.width<2||viewport.height<2)return;
  const cap=touch?(low?1152:1440):1920;
- const width=Math.max(1,Math.round(Math.min(cap,viewport.width*Math.min(devicePixelRatio||1,touch?2.1:1.5),(touch?cap:1080)*viewport.width/Math.max(viewport.height,1))));
- const height=Math.max(1,Math.round(width*viewport.height/viewport.width));
+ const width=2*Math.max(1,Math.round(Math.min(cap,viewport.width*Math.min(devicePixelRatio||1,touch?2.1:1.5),(touch?cap:1080)*viewport.width/Math.max(viewport.height,1))/2));
+ const height=2*Math.max(1,Math.round(.5*width*viewport.height/viewport.width));
  if(track.width!==width||track.height!==height){track.width=width;track.height=height}
 }
 new ResizeObserver(fit).observe(document.documentElement);window.addEventListener('pageshow',fit);window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);fit();
-function progress(n){$('amount').textContent=Math.round(n)+'%';$('loading').querySelector('progress').value=n;}
+function progress(n){room?.progress(n);$('amount').textContent=Math.round(n)+'%';$('loading').querySelector('progress').value=n;}
 function status(s){txt('status',s)}
 let ensurePacks,requestId=0;
-async function prepare(){
- const next={...setup},all=!!room||wanted===5,id=++requestId;
+async function prepare(all=wanted===5){
+ const next={...setup},id=++requestId;
+ enterGame();
  // Keep Unity on a fully loaded car and map while switching. If a player
  // cancels and chooses a different car, an older request cannot replace it.
  if(!loading){scene=next;serial++}
@@ -119,7 +126,7 @@ function boot(first,all){
  show('loading',true);show('cancelLoad',!room);progress(1);
  loading=(async()=>{
   const {loader,streams,packs,release,...paths}=await manifest();
-  if(release!==15||!streams)throw Error('version');
+  if(release!==16||!streams)throw Error('version');
   if(!window.WebAssembly||!window.WebGL2RenderingContext)throw Error('webgl');
   // Otherwise the framework request waits for the loader to download,
   // parse and run. Warm the two HTTP cache entries on the play gesture.
@@ -142,7 +149,7 @@ function boot(first,all){
   },room||touch?2:3,packs,first,all);
   await script(loader);
   rearm();try{
-  const engine=window.createUnityInstance(track,{...paths,companyName:'Rainline',productName:'Rainline',productVersion:'15.0',devicePixelRatio:1,matchWebGLToCanvasSize:false,
+  const engine=window.createUnityInstance(track,{...paths,companyName:'Rainline',productName:'Rainline',productVersion:'16.0',devicePixelRatio:1,matchWebGLToCanvasSize:false,
    showBanner:(m,t)=>{if(t==='error'){console.error(m);abortLoad(Error('bootstrap'))}}},v=>{if(v>.89&&pct>85){progress(Math.max(pct,v*96));txt('loadText','准备车辆与场景')}});
   game=await Promise.race([engine,rejected]);
   tuneMacWebKit(track);
@@ -154,26 +161,27 @@ function boot(first,all){
   ready=true;
  })().catch(e=>{window.rainError(e.message==='webgl'?'浏览器未提供 WebGL 2。请用系统浏览器打开后再试。':'未能载入比赛。请检查网络，或用系统浏览器重新打开。');throw e});return loading;
 }
-async function launch(m,pursuit=false){
+async function launch(m,pursuit=false,bend=0,tour=false){
  unlock();wanted=m;remember();show('home',false);status('');
  if(!ready){show('loading',true);show('cancelLoad',true)}
  try{
   if(!await prepare())return;
   if(wanted===m&&!room){
-   challenge=m===1&&pursuit;setMode(m);
+   trip.bend=bend;trip.tour=tour;challenge=m===1&&pursuit;setMode(m);
    // A shared cockpit link is opt-in. Never move a driver or an invited
    // player without their initial choice to start solo or watch the demo.
    const shared=new URLSearchParams(location.search);
    if((m===1||m===4)&&!location.hash&&frame[15]===1&&scene.course===sharedRoute&&
       shared.get('view')==='driver')pulse|=1;
-   if(!touch)notice(m===4?'赛道演示 · 按 R 亲自驾驶':'按 W 起步　·　Tab 切换视角')
+   if(!touch)notice(bend?'R 重练 · I 回放':tour?'E 喇叭 · X 闪灯 · Z 双闪 · I 回放':m===4?'赛道演示 · 按 R 亲自驾驶':'按 W 起步　·　Tab 切换视角')
   }
  }
  catch(e){console.error(e);home('载入失败，请刷新网页并确认浏览器支持 WebGL 2。')}
 }
-function setupRoom(join){
+function setupRoom(join,kind='race',routes){
  const code=$('code').value.trim().toUpperCase();
  if(join&&!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){status('请输入完整的 6 位房间码');return}
+ document.body.classList.add('inRoom');show('roomTrip',false);txt('roomKind',kind==='cup'?'好友杯':kind==='cruise'?'巡游':'好友房');
  unlock();let name=$('name').value.trim();try{localStorage.setItem('rain.name',name)}catch{}
  syncIdentity('',false);wanted=2;show('home',false);show('garage',true);txt('pin','······');txt('members','');$('share').disabled=true;$('start').disabled=true;$('weather').disabled=true;txt('start','连接中');status('正在连接房间…');
  const r=room=new Room((type,v)=>{
@@ -181,47 +189,87 @@ function setupRoom(join){
   if(type==='lost'){home(v);return}
   if(type==='info'){if(mode)notice(v);else status(v);return}
   if(type==='welcome'){
-   Object.assign(setup,{car:v.car,course:v.course,rain:v.rain,night:v.night,lights:v.lights});paint();
-   if(!r.params.loaded){
-   history.replaceState(null,'',location.pathname+'#'+v.code);txt('pin',v.code);$('share').disabled=false;status('');
-    show('loading',true);show('cancelLoad',false);
-    prepare().then(ok=>{if(ok&&room===r)r.ready()}).catch(e=>{console.error(e);if(room===r)home('赛道载入失败，请刷新重试。')});
+   if(!mode){
+    Object.assign(setup,{car:v.car,course:v.course,rain:v.rain,night:v.night,lights:v.lights});paint();
+    history.replaceState(null,'',location.pathname+'#'+v.code);txt('pin',v.code);$('share').disabled=false;status('');
    }
   }
   if(type==='room')syncRoom(v);
+  if(type==='progress'&&!mode)roster(v);
  });
- r.open({t:join?'join':'create',code,name,loaded:false,...setup});
+ r.open({t:join?'join':'create',code,name,loaded:false,...setup,...(join?{}:{kind,traffic:trip.traffic,routes})});
+}
+function roster(r){
+ $('members').replaceChildren(...r.players.map(p=>{
+  const line=document.createElement('div');line.className='member';line.style.setProperty('--paint',colour[p.id]);
+  const label=document.createElement('span'),tag=document.createElement('b'),note=document.createElement('small');
+  line.classList.toggle('me',p.id===room.id);line.dataset.online=!!p.online;line.dataset.ready=!!p.ready;
+  const person=document.createElement('strong'),model=document.createElement('em');
+  person.textContent=p.name+(p.id===room.id?'（你）':'');model.textContent=names[p.car];
+  label.append(person,model);tag.textContent=p.id===r.host?'房主':'';
+  note.textContent=!p.online?'断线重连中':p.ready?'已就绪':'载入 '+(p.progress||0)+'%';
+  line.append(document.createElement('i'),label,tag,note);return line;
+ }));
+}
+// One owner per room merges overlapping roster updates. A late passenger can
+// add a missing car without restarting the driver or touching the live map.
+async function supply(r){
+ if(r.supplying||!r.needs())return;
+ r.supplying=true;
+ try{
+  while(r===room&&r.state&&r.needs()){
+   const {course,mask=63}=r.state;
+   const grant=mask|r.loadedMask;
+   if(ready&&scene.course===course&&scene.car===setup.car&&frame[56]===course&&frame[55]===setup.car){
+    const inDrive=mode===3;
+    if(!inDrive){show('loading',true);show('cancelLoad',false);txt('loadText','装载车友的车辆')}
+    await ensurePacks({...setup},grant,(n,total)=>{if(room===r){if(!inDrive)progress(n*100/total);else r.progress(n*100/total)}});
+    if(!inDrive&&room===r)show('loading',false);
+   }else if(!await prepare(grant))return;
+   if(r!==room)return;
+   if(r.state.course!==course)continue;
+   // If a new model arrived while we waited, report what actually loaded.
+   // The next pass requests just the delta. No partially loaded seat is drawn.
+   r.ready(grant,course);
+  }
+ }catch(e){
+  if(room===r){console.error(e);home('房间资源载入失败，请重新连接。')}
+ }finally{r.supplying=false}
 }
 function syncRoom(r){
  const changing=setup.rain!==r.rain||setup.night!==r.night;
+ setup.rain=r.rain;
  if(setup.night!==r.night)setNight(r.night);
- setup.rain=r.rain;setup.course=r.course;
+ setup.course=r.course;
+ const tour=r.kind==='cruise',cup=r.cup;
  if(changing&&mode)notice((setup.night?'夜晚':'白天')+'  /  '+rains[setup.rain]);
  paint();show('raceRain',isHost());show('raceTime',isHost());$('weather').disabled=$('roomTime').disabled=!isHost();
- if(r.phase==='wait'){
-  if(mode)setMode(0);round=0;show('home',false);show('garage',true);
-  const start=r.players.length>=2&&r.players.every(p=>p.online&&p.ready);
-  $('members').replaceChildren(...r.players.map(p=>{
-   const line=document.createElement('div');line.className='member';line.style.setProperty('--paint',colour[p.id]);
-   const label=document.createElement('span'),tag=document.createElement('b'),note=document.createElement('small');
-   line.classList.toggle('me',p.id===room.id);line.dataset.online=!!p.online;line.dataset.ready=!!p.ready;
-   const person=document.createElement('strong'),model=document.createElement('em');
-   person.textContent=p.name+(p.id===room.id?'（你）':'');model.textContent=names[p.car];
-   label.append(person,model);tag.textContent=p.id===r.host?'房主':'';
-   note.textContent=!p.online?'断线重连中':p.ready?'已就绪':'载入中';
-   line.append(document.createElement('i'),label,tag,note);return line;
-  }));
-  syncIdentity(self()?.name||'',room.canRename!==false,r.seats||4);
-  txt('start',!isHost()?'等待房主':start?'发车':'等待就绪');$('start').disabled=!start||!isHost();
-  status((r.seats===4?'旧版车手在场，上限 4 人。':'')+(r.players.length===1?'将邀请链接或 6 位房间码发给朋友。':start?(isHost()?'所有车手已就绪，可以发车。':'等待房主发车。'):'等所有车手载入完毕即可发车。'));
-  return;
+ txt('roomKind',cup?'杯赛 '+cup.leg+'/3':tour?'巡游':'好友房');
+ show('roomTrip',tour||!!cup);show('roomSetup',tour&&isHost());
+ txt('tripStatus',cup?cup.routes.map((id,i)=>(i===cup.leg-1?'▶ ':'')+routes[id]).join('  ·  '):tour?'自由巡游　/　'+flowName(r.traffic):'');
+ $('share').disabled=!!cup?.locked;
+ desk.refresh();
+ const waiting=r.phase==='wait';
+ if(waiting&&mode){setMode(0);round=0}
+ if(waiting||!mode){
+  show('home',false);show('garage',true);roster(r);
+  syncIdentity(self()?.name||'',waiting&&room.canRename!==false,r.seats||4);
+  const start=waiting&&(tour||cup?.locked||r.players.length>=2)&&r.players.every(p=>p.online&&p.ready);
+  txt('start',!waiting?'正在汇入':!isHost()?'等待房主':start?'发车':'等待就绪');
+  $('start').disabled=!start||!isHost();
+  status(!waiting?'正在加入巡游…':(r.seats===4?'旧版车手在场，上限 4 人。':'')+
+   (cup?.locked?'本届阵容已锁定。'+(start?'本站已就绪。':'正在准备下一站。'):
+    r.players.length===1?(tour?'可以先发车，朋友可在巡游途中加入。':'将邀请链接或 6 位房间码发给朋友。'):
+    start?(isHost()?'所有车手已就绪，可以发车。':'等待房主发车。'):'等所有车手载入完毕即可发车。'));
  }
+ if(room.needs(r))supply(room);
+ if(waiting||!ready||scene.course!==r.course||!mode&&(!self()?.ready||room.needs(r)))return;
  syncIdentity(self()?.name||'',false,r.seats||4);
- if(round!==r.round){
-  round=r.round;raceStarted=r.at;setMode(room.now()<r.at?2:3);
-  tags.forEach((el,id)=>{el.textContent=r.players.find(p=>p.id===id)?.name||''});
+ if(round!==r.round||!mode){
+  round=r.round;raceStarted=r.at;setMode(!tour&&room.now()<r.at?2:3);
  }
- if(r.phase==='result'||self()?.finish)finishRoom();
+ tags.forEach((el,id)=>{el.textContent=r.players.find(p=>p.id===id)?.name||''});
+ if((r.phase==='result'||self()?.finish)&&!film.active&&dialogType!=='confirm')finishRoom();
 }
 function rank(){
  return [...room.state.players].sort((a,b)=>{
@@ -233,6 +281,18 @@ function rank(){
 }
 function renderRanks(){
  if(!room?.state)return;
+ if(trip.tour){
+  const players=room.state.players;
+  const label=room.state.host+';'+players.map(p=>[p.id,p.name,p.online,p.ready,p.review].join('/')).join('|');
+  if(label===lastStatus)return;
+  lastStatus=label;
+  $('ranking').replaceChildren(...players.map(p=>{
+   const row=document.createElement('div');row.className='rank'+(p.id===room.id?' me':'');row.style.setProperty('--paint',colour[p.id]);
+   const b=document.createElement('b'),name=document.createElement('span');
+   b.textContent=!p.online?'离线':!p.ready?'载入':p.review?'回放':p.id===room.state.host?'房主':p.id===room.id?'你':'';
+   name.textContent=p.name;row.append(document.createElement('i'),name,b);return row;
+  }));return
+ }
  const list=rank(),sig=JSON.stringify(list.map(p=>[p.name,p.online,p.finish,Math.floor(p.id===room.id?frame[0]:p.d[0]),p.id,room.id]));
  if(sig===lastStatus)return;lastStatus=sig;
  $('ranking').replaceChildren(...list.map((p,i)=>{
@@ -243,30 +303,42 @@ function renderRanks(){
  }));
 }
 function panel(id,title,content,buttons){
- const el=$('panel');dialogType=id;held=0;wheel.reset();txt('panelTitle',title);txt('results',content);
+ const el=$('panel');el.dataset.kind=id;desk.collapse();desk.releaseAll();dialogType=id;held=0;wheel.reset();txt('panelTitle',title);txt('results',content);
  $('panelActions').replaceChildren(...buttons.map(([label,action],i)=>{
   const b=document.createElement('button');b.textContent=label;b.onclick=action;if(!i)b.className='primary';return b;
  }));
  if(!el.open)el.showModal();
 }
 function finishRoom(){
- const r=room.state;const text=rank().map((p,i)=>(i+1)+'  '+p.name+'　'+(p.finish<0?'退赛':p.finish?stamp(p.finish/1000):'行驶中')).join('\n');
- const btns=[];if(isHost()&&r.phase==='result')btns.push(['再来一局',()=>room.send({t:'reset'})]);
- if(isHost()&&r.phase!=='result')btns.push(['结束本局',askReset]);
+ const r=room.state,cup=r.cup,over=r.phase==='result';
+ const results=rank().map((p,i)=>(i+1)+'  '+p.name+'　'+(p.finish<0?'退赛':p.finish?stamp(p.finish/1000):'行驶中')).join('\n');
+ const btns=[];
+ if(isHost()&&over)btns.push([cup?(cup.leg===3?'再开一届':'下一站'):'再来一局',()=>room.send({t:cup?'next':'reset'})]);
+ if(isHost()&&!over)btns.push(['重置本站',askReset]);
+ if(over&&frame[11]&&frame[147]>.18)btns.push(['回放',()=>film.open()]);
  btns.push(['离开房间',()=>home()]);
- panel('results',r.phase==='result'?'比赛结束':'已冲线',text+'\n\n成绩已计入擦碰罚时。',btns);
+ const title=cup?(cup.leg===3&&over?'好友杯 · 最终成绩':'好友杯 · 第 '+cup.leg+' 站'):over?'比赛结束':self()?.finish<0?'已退赛':'已冲线';
+ const extra=cup&&over?'\n\n'+cupTable(cup,stamp):'\n\n成绩已计入擦碰罚时。';
+ panel('results',title,results+extra,btns);
 }
 function askReset(){panel('confirm','结束这局比赛？','所有车手会一起回到准备区。',[['返回准备区',()=>room.send({t:'reset'})],['取消',()=>{if(self()?.finish)finishRoom();else clearPanel()}]])}
+function showPause(){
+ const buttons=[['继续',pause]];
+ if(frame[147]>.18)buttons.push(['回放',()=>film.open()]);
+ buttons.push(['重开',()=>setMode(1)],['离开',()=>home()]);
+ panel('pause','已暂停',trip.tour?'巡游里程　'+(frame[151]/1000).toFixed(2)+' km':'本次用时　'+stamp(frame[16]),buttons);
+}
 function pause(){
- if(mode!==1||frame[11])return;
+ if(mode!==1||frame[11]||film.active)return;
  if(dialogType==='pause'){pulse|=8;clearPanel();track.focus();return}
- pulse|=8;panel('pause','已暂停','本次用时　'+stamp(frame[16]),[['继续',pause],['重开',()=>setMode(1)],['离开',()=>home()]]);
+ pulse|=8;showPause();
 }
 function leave(){
  if(!isMulti()){home();return}
- const b=[['继续比赛',clearPanel],['离开房间',()=>home()]];
- if(isHost())b.push(['结束本局',askReset]);
- panel('leave','离开比赛？','联机比赛仍在计时。离开后将让出座位。',b);
+ const b=[[trip.tour?'继续巡游':'继续比赛',clearPanel],['离开房间',()=>home()]];
+ if(room.state.cup&&!self()?.finish)b.splice(1,0,['本站退赛',()=>room.send({t:'retire'})]);
+ if(isHost())b.push([trip.tour?'回准备区':'重置本站',askReset]);
+ panel('leave',trip.tour?'离开巡游？':'离开比赛？',trip.tour?'其他车手可以继续驾驶。':'联机比赛仍在计时。离开后将让出座位。',b);
 }
 function cycleRain(){
  const n=(setup.rain+1)%4;
@@ -281,6 +353,8 @@ function cycleTime(){
 function cycleLights(){setup.lights=(setup.lights+1)%3;paint();notice('车灯 · '+lamps[setup.lights])}
 function switchQuality(){low=!low;fit();txt('quality',low?'流畅':'高清');if(mode)notice('画质 · '+$('quality').textContent)}
 function handle(c){
+ if(c==='KeyI'){film.open();return}
+ if(c==='KeyO'||trip.tour&&['KeyE','KeyX','KeyZ','KeyJ','KeyR'].includes(c)){desk.command(c);return}
  switch(c){
   case 'Tab': pulse|=1;notice(frame[15]===1?'驾驶位':frame[15]===0?'越肩视角':'第三人称');break;
   case 'KeyT':pulse|=4;notice('转向 · '+['标准','轻快','灵敏'][(frame[21]+1)%3]);break;
@@ -312,12 +386,14 @@ click('testDrive',()=>{
 function openView(){if(!room&&!mode&&!wanted&&!$('guide').open)launch(5)}
 click('inspect',openView);
 function driveKey(e){
+ if(film.key(e)||$('nightDesk').open)return;
  if(mode===6){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)lab.key(e);return}
  if(mode===5){
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey)viewer.key(e);
   return
  }
  if(!mode&&!wanted&&!room&&!e.repeat&&!$('guide').open&&document.activeElement.tagName!=='INPUT'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(e.code==='KeyU'){e.preventDefault();launch(1,false,0,true);return}
   if(e.code==='KeyC'){e.preventDefault();openLab();return}
   if(e.code==='KeyP'){e.preventDefault();openView();return}
   if(['KeyW','KeyK','KeyB'].includes(e.code)){e.preventDefault();launch(e.code==='KeyB'?4:1,e.code==='KeyK');return}
@@ -326,6 +402,7 @@ function driveKey(e){
  }
  if(!mode||e.ctrlKey||e.metaKey||e.altKey||$('guide').open)return;
  if($('panel').open){
+  if(e.code==='KeyI'&&!e.repeat){e.preventDefault();film.open();return}
   if(e.code==='Backspace'&&!room){e.preventDefault();home()}
   if(e.code==='KeyR'&&!room){e.preventDefault();setMode(1)}
   return;
@@ -343,7 +420,7 @@ function driveKey(e){
   else if(e.code==='KeyR')setMode(1);
   return
  }
- if(keys[e.code]||['Tab','Escape','KeyV','KeyT','KeyR','KeyM','KeyG','KeyF','KeyN','KeyY','KeyL','Backspace'].includes(e.code)){
+ if(keys[e.code]||['Tab','Escape','KeyV','KeyT','KeyR','KeyM','KeyG','KeyF','KeyN','KeyY','KeyL','KeyI','KeyO','KeyE','KeyX','KeyZ','KeyJ','Backspace'].includes(e.code)){
   e.preventDefault();if(e.repeat)return;
   unlock();if(keys[e.code])held|=keys[e.code];else handle(e.code);
  }
@@ -352,7 +429,7 @@ addEventListener('keydown',driveKey,true);
 addEventListener('keyup',e=>{held&=~(keys[e.code]||0)},true);
 addEventListener('blur',()=>{held=0;silence()});
 addEventListener('pagehide',e=>{held=0;if(!e.persisted)room?.close()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){held=0;silence();if(mode===1&&!dialogType&&!reviewing)pause()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){held=0;silence();if(mode===1&&!dialogType&&!reviewing&&!film.active)pause()}});
 $('panel').oncancel=e=>{e.preventDefault();if(dialogType==='pause')pause();else if(dialogType==='leave')clearPanel();else if(dialogType==='confirm'){if(self()?.finish)finishRoom();else clearPanel()}};
 for(let b of document.querySelectorAll('[data-key]')){
  const bit=keys[b.dataset.key],fingers=new Set();
@@ -370,7 +447,7 @@ for(let b of document.querySelectorAll('[data-key]')){
 }
 async function invite(){
  const link=location.origin+location.pathname+'#'+room.code;
- try{await navigator.clipboard.writeText(link);status('已复制邀请链接，发给朋友即可加入。')}catch{status(link);const r=document.createRange();r.selectNodeContents($('status'));getSelection().removeAllRanges();getSelection().addRange(r)}
+ try{await navigator.clipboard.writeText(link);notice('已复制邀请链接，发给朋友即可加入。')}catch{if(mode){notice('房间码　'+room.code);return}status(link);const r=document.createRange();r.selectNodeContents($('status'));getSelection().removeAllRanges();getSelection().addRange(r)}
 }
 function joinForm(yes){show('actions',!yes);show('join',yes);show('demo',!yes);status('');if(yes)$('code').focus()}
 click('create',()=>setupRoom(false));click('share',invite);click('showJoin',()=>joinForm(true));click('cancel',()=>home());
@@ -383,12 +460,40 @@ click('damageNote',()=>{if(!room&&(mode===1||mode===4))pulse|=256});
 click('camera',()=>handle('Tab'));click('weather',cycleRain);click('raceRain',cycleRain);click('exit',leave);click('pause',pause);click('out',()=>home());
 click('quality',switchQuality);click('sound',()=>{unlock();muted=!muted;$('sound').classList.toggle('off',muted);if(muted)silence()});
 function guide(){ $('guide').showModal();$('guide').querySelector('.manual').scrollTop=0 }
-click('help',guide);window.addEventListener('keydown',e=>{if(e.key==='?'&&!mode&&!wanted&&!$('guide').open&&e.target.tagName!=='INPUT'){e.preventDefault();guide()}});click('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('浏览器暂不支持全屏')}});
+click('help',guide);window.addEventListener('keydown',e=>{if(e.key==='?'&&!mode&&!wanted&&!$('guide').open&&!$('nightDesk').open&&e.target.tagName!=='INPUT'){e.preventDefault();guide()}});click('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('浏览器暂不支持全屏')}});
 if(!document.fullscreenEnabled)show('full',false);
 $('join').onsubmit=e=>{e.preventDefault();setupRoom(true)};
 initIdentity(name=>{
  if(!room?.current||room.state?.phase!=='wait'){status('等待重新连接后再改名。');return false}
  return room.send({t:'name',name});
+});
+const film=recorder({
+ data:()=>frame,
+ canOpen(){
+  if(!mode||mode>4||reviewing||mode===2||frame[30]!==serial)return false;
+  if(room&&!trip.tour&&(!frame[11]||room.state.phase!=='result')){notice('本场比赛结束后可回放');return false}
+  if(room&&trip.tour&&Math.abs(frame[3])>.4){notice('请先停车再回放');return false}
+  return true;
+ },
+ before(){
+  const prior=dialogType;clearPanel();held=pulse=0;desk.collapse();desk.releaseAll();wheel.reset();silence();
+  return prior;
+ },
+ after(prior){
+  held=pulse=0;desk.refresh();
+  if(room&&room.state?.phase==='result')finishRoom();
+  else if(prior==='pause')showPause();
+  else track.focus({preventScroll:true});
+ },notice
+});
+const desk=nightMenu({
+ live:()=>!!mode,room:()=>room,isHost,finished:()=>room?.state?.phase==='result'&&frame[11],
+ create:(kind,stages)=>setupRoom(false,kind,stages),solo:(bend,tour)=>{
+  if(mode){setMode(0);show('home',false)}
+  launch(1,false,bend,tour);
+ },join:()=>joinForm(true),notice,unlock,film:()=>film.open(),
+ repair(){if(!room||room.repair()){pulse|=1024;notice('车辆已修复')}else notice('等待连接恢复后修车')},
+ invite
 });
 if(/^#[A-HJ-NP-Z2-9]{6}$/i.test(location.hash)){
  $('code').value=location.hash.slice(1).toUpperCase();joinForm(true);status('好友邀请你加入房间，点「加入房间」即可。');$('code').blur()
@@ -447,7 +552,7 @@ function hud(a,now){
  const multi=isMulti();
  if(multi){
   const remain=(raceStarted-room.now())/1000;
-  show('count',remain>-.7);txt('count',remain>0?String(Math.min(3,Math.ceil(remain))):'GO');
+  show('count',!trip.tour&&remain>-.7);txt('count',remain>0?String(Math.min(3,Math.ceil(remain))):'GO');
   renderRanks();
   placeLabels(a);
  }
@@ -467,7 +572,12 @@ function hud(a,now){
   txt('tread',a[54]>.15?'手刹':'漂移');txt('angle',Math.round(a[52])+'°');txt('run',a[53].toFixed(1)+' M');
   $('slip').querySelector('i').style.width=Math.min(100,a[52]*100/35)+'%';
  }
- txt('distance',(Math.max(0,Math.min(a[0],3000))/1000).toFixed(2)+'   /   3.00 KM');
+ show('turnCoach',!!trip.bend);
+ if(trip.bend){
+  const bend=trip.bend===405?'左弯':'右弯';
+  txt('turnCoach',a[0]<trip.bend?bend+'　'+Math.ceil(trip.bend-a[0])+' m　/　'+(trip.bend===405?'短打向左':'收油，保持右转'):'入弯 '+Math.round(a[157])+' km/h　/　侧滑峰值 '+Math.round(a[158])+'°');
+ }
+ txt('distance',trip.tour?'巡游　'+(a[151]/1000).toFixed(2)+' KM':trip.bend?Math.round(a[0])+'  /  '+(trip.bend+89)+' M':(Math.max(0,Math.min(a[0],3000))/1000).toFixed(2)+'   /   3.00 KM');
  txt('time',stamp(multi?(self()?.finish?self().finish/1000:(room.now()-raceStarted)/1000):a[16]));
  $('meters').style.width=Math.min(100,Math.max(0,a[0]/30))+'%';$('rpm').style.width=(a[17]*100)+'%';
  txt('fps',showFps?Math.round(a[19])+' FPS'+(multi?'  '+Math.round(room.rtt)+' ms':''):'');
@@ -478,11 +588,17 @@ function hud(a,now){
   txt('impactLabel',damageLabel(a)+(multi?'':touch?'　查看':'　P 查看'));
   txt('impactDetail',damageSummary(a));
  }else if(!a[86]&&impactPart>=0){lastPanels.fill(0);impactPart=-1}
- txt('hint',a[22]>0?'擦碰　+2 秒':a[50]?'逆向行驶，请掉头':a[9]?(touch?'倒车 · 轻点油门前进':'倒车　·　按 W 前进'):Math.abs(a[1])>a[59]?(Math.abs(a[3])<.4?(touch?'按住刹车倒车脱困':'按住 S 倒车脱困'):'驶入路肩'):mode===4?(touch?'赛道演示 · 点油门接管':'赛道演示　 /　 R 亲自驾驶'):mode===1&&!a[12]&&!a[11]?(touch?'转动方向盘 · 按油门起步':'按 W 或 ↑ 起步'):'');
+ txt('hint',a[160]?'路线尽头 · 已掉头':a[22]>0?(trip.tour||trip.bend?'发生擦碰':'擦碰　+2 秒'):!trip.tour&&a[50]?'逆向行驶，请掉头':a[9]?(touch?'倒车 · 轻点油门前进':'倒车　·　按 W 前进'):Math.abs(a[1])>a[59]?(Math.abs(a[3])<.4?(touch?'按住刹车倒车脱困':'按住 S 倒车脱困'):'驶入路肩'):mode===4?(touch?'赛道演示 · 点油门接管':'赛道演示　 /　 R 亲自驾驶'):mode===1&&!a[12]&&!a[11]?(touch?'转动方向盘 · 按油门起步':'按 W 或 ↑ 起步'):'');
  if(!multi&&a[11]&&!dialogType){
+  if(a[159]){
+   panel('end','弯道复盘 · '+(trip.bend===405?'左弯':'右弯'),coaching(a),[
+    ['再练一次',()=>setMode(1)],['回放',()=>film.open()],
+    ['换弯',()=>{trip.bend=trip.bend===405?584:405;setMode(1)}],['车库',()=>home()]]);
+   return;
+  }
   const gap=v=>(v>0?'+':'')+v.toFixed(2);
   const summary=echo?'\n'+rival+' '+stamp(a[35])+'　 /　 '+(Math.abs(a[33])<.01?'并驾齐驱':(a[33]>0?'落后 ':'领先 ')+Math.abs(a[33]).toFixed(2)+' 秒')+'\n分段时差　'+[a[37],a[38],a[39]].map(gap).join('　')+' 秒'+(a[36]?'\n已保存新的个人影子':''):'';
-  panel('end',a[14]?'演示完成':a[49]?'刷新个人纪录':'完成赛段',stamp(a[16])+'　 /　 擦碰 '+a[10]+' 次　 /　 罚时 '+a[10]*2+' 秒\n最长漂移 '+a[60].toFixed(1)+' 米'+(a[62]?'　自由练习':'')+summary,[[echo?'再追一次':'再次驾驶',()=>setMode(1)],['返回车库',()=>home()]]);
+  panel('end',a[14]?'演示完成':a[49]?'刷新个人纪录':'完成赛段',stamp(a[16])+'　 /　 擦碰 '+a[10]+' 次　 /　 罚时 '+a[10]*2+' 秒\n最长漂移 '+a[60].toFixed(1)+' 米'+(a[62]?'　自由练习':'')+summary,[[echo?'再追一次':'再次驾驶',()=>setMode(1)],['回放',()=>film.open()],['返回车库',()=>home()]]);
  }
 }
 show('bootIssue',false);
@@ -495,13 +611,26 @@ window.rainDrive={
  read(a){
   a.fill(0);if(mode===2&&room&&room.now()>=raceStarted)mode=3;
   a[0]=serial;a[1]=mode;a[2]=room?.id??0;a[3]=held;a[4]=pulse;a[5]=setup.rain;a[6]=low?1:0;pulse=0;
+  a[176]=+trip.tour;a[177]=room?.state?.traffic??trip.traffic;
+  if(isMulti()&&trip.tour){
+   a[178]=Math.max(0,(room.now()-raceStarted)/1000);
+   for(let i=0;i<6;i++)a[179+i]=room.signal(i);
+  }
+  a[185]=trip.signal;a[186]=trip.aid;a[187]=trip.bend;
+  if(film.active){film.read(a);a[3]=a[4]=0}
   a[127]=touch&&(mode===1||mode===3)&&!reviewing&&!dialogType?wheel.value:0;
   a[126]=Number(mode===1&&challenge);a[125]=Number(carryDamage===serial);a[124]=Number(touch);a[12]=scene.car;a[13]=scene.course;a[14]=setup.night;a[15]=setup.lights;
+  if(film.active)return;
   if(mode===6||reviewing)lab.read(a);else if(mode===5)viewer.read(a);else if(isMulti())room.sample(a);
  },
  write(a){
   frame.set(a);if(a[30]!==serial||!mode||mode===5)return;
   if(mode===6){mix(a,muted||document.hidden||!!a[74]);if(a[88])lab.paint(a);return}
+  if(film.active){
+   if(mode===3&&room?.current&&trip.tour)room.drive(round,a,setup.lights,0,true);
+   film.frame(a,performance.now());return;
+  }
+  if(a[149])return;
   showReview(a[93]>.5);
   if(reviewing){
    txt('inspectAlone',a[88]===2?'J　返回现场':'J　单看车身');
@@ -510,7 +639,7 @@ window.rainDrive={
   }
   const now=performance.now();
   if(mode===3&&room?.current&&!self()?.finish&&now>=sendAt){
-   sendAt=Math.max(now+29,sendAt+50);room.drive(round,a,setup.lights);
+   sendAt=Math.max(now+29,sendAt+50);room.drive(round,a,setup.lights,trip.signal);
   }
   if(now>=paintAt){paintAt=now+32;hud(a,now)}
   mix(a,muted||!!a[13]||!!a[11]||document.hidden);

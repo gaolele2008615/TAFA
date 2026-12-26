@@ -2,24 +2,27 @@
 <html lang="zh-CN">
 <head><base href="/rain/">
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>雨径 RAINLINE 15</title>
+<title>雨径 RAINLINE 16 · 自由之夜</title>
 <style>body{margin:0;background:#07141d;color:#f7f9fc}#track{position:fixed;inset:0;z-index:0}#lobby{isolation:isolate}#bootIssue[hidden]{display:none}</style>
 <meta name="theme-color" content="#101718"><meta name="robots" content="noindex">
 <link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="preload" href="sprint.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" data-rain-layout href="rain.css?v=15">
-<link rel="stylesheet" data-rain-layout href="phone.css?v=15">
-<link rel="stylesheet" data-rain-layout href="identity.css?v=15">
-<link rel="modulepreload" href="rain.js?v=15">
-<link rel="modulepreload" href="landscape.js?v=15">
-<link rel="modulepreload" href="garage.js?v=15">
-<link rel="modulepreload" href="identity.js?v=15">
-<link rel="modulepreload" href="wheel.js?v=15">
-<link rel="modulepreload" href="lab.js?v=15">
-<link rel="modulepreload" href="walk.js?v=15">
-<link rel="modulepreload" href="gesture.js?v=15">
-<link rel="modulepreload" href="room.js?v=15">
-<link rel="modulepreload" href="stream.js?v=15">
-<link rel="modulepreload" href="motor.js">
+<link rel="stylesheet" data-rain-layout href="rain.css?v=16">
+<link rel="stylesheet" data-rain-layout href="phone.css?v=16">
+<link rel="stylesheet" data-rain-layout href="identity.css?v=16">
+<link rel="stylesheet" data-rain-layout href="night.css?v=16">
+<link rel="modulepreload" href="night.js?v=16">
+<link rel="modulepreload" href="camera.js?v=16">
+<link rel="modulepreload" href="rain.js?v=16">
+<link rel="modulepreload" href="landscape.js?v=16">
+<link rel="modulepreload" href="garage.js?v=16">
+<link rel="modulepreload" href="identity.js?v=16">
+<link rel="modulepreload" href="wheel.js?v=16">
+<link rel="modulepreload" href="lab.js?v=16">
+<link rel="modulepreload" href="walk.js?v=16">
+<link rel="modulepreload" href="gesture.js?v=16">
+<link rel="modulepreload" href="room.js?v=16">
+<link rel="modulepreload" href="stream.js?v=16">
+<link rel="modulepreload" href="motor.js?v=16">
 <script>
 // Let the small build index travel alongside the interface. Do not
 // request game data for visitors just looking at the garage.
@@ -50,7 +53,7 @@ html.rotated #panel[open]{overflow:auto}
 <div id="turnPhone" aria-hidden="true"><b>↶</b>　向左横握手机</div>
 <canvas id="track" tabindex="-1" width="1280" height="720" aria-label="雨径赛车"></canvas>
 <section id="lobby">
-<header><div class="brand"><i></i>RAINLINE</div><span id="season">雨 径　 /　 车 库</span></header>
+<header><div class="brand"><i></i>RAINLINE</div><span id="season">V16　 /　 自由之夜</span></header>
 <main>
 <div id="home">
  <div id="vehicles" class="choices" role="group" aria-label="选择车辆"></div>
@@ -61,9 +64,10 @@ html.rotated #panel[open]{overflow:auto}
  <div class="row"><span>时间</span><div id="timeOfDay" class="choices" role="group" aria-label="时间"></div></div>
  <div class="row"><span>车灯</span><div id="beams" class="choices" role="group" aria-label="车灯"></div></div>
  <div id="actions">
-  <button id="solo" class="primary">单人驾驶 <em>›</em></button>
-  <button id="echo" title="追逐本机最快记录，首次由配速车带路（K）">追影挑战</button>
-  <button id="demo"><span class="arrow">▶</span> 赛道演示</button>
+  <button id="cruise" class="primary" title="自由巡游，可单人或联机">自由巡游 <em>›</em></button>
+  <button id="solo" title="单人计时（W）">计时赛</button>
+  <button id="echo" title="追逐本机最快记录，首次由配速车带路（K）">追影</button>
+  <button id="demo"><span class="arrow">▶</span> 演示</button>
  </div>
  <div class="nameplate">
   <label for="name">车手昵称<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4-12 12-5 1zM13 7l4 4"/></svg></label>
@@ -71,14 +75,15 @@ html.rotated #panel[open]{overflow:auto}
   <button id="randomName" type="button" class="shuffle" title="随机取名" aria-label="随机取名"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01"/></svg>随机</button>
  </div>
  <div id="friendActions">
-  <button id="create" aria-label="创建好友房" aria-describedby="friendSeats">创建好友房 <span id="friendSeats">2–6 人</span></button>
+  <button id="create" aria-label="创建好友房" aria-describedby="friendSeats">好友竞赛 <span id="friendSeats">2–6 人</span></button>
+  <button id="cup" title="创建三站好友锦标赛">锦标赛</button>
   <button id="showJoin">加入房间</button>
  </div>
  <form id="join" hidden><input id="code" maxlength="6" autocomplete="off" placeholder="6 位房间码" aria-label="房间码" autocapitalize="characters" required>
  <button class="primary">加入房间</button><button type="button" id="cancel">返回</button></form>
 </div>
 <div id="garage" hidden>
- <div class="eyebrow">好友房　/　<span id="meeting"></span><span id="occupancy" role="status">0 / 6 人</span></div>
+ <div class="eyebrow"><span id="roomKind">好友房</span>　/　<span id="meeting"></span><span id="occupancy" role="status">0 / 6 人</span></div>
  <div class="roomCode"><span>房间码</span><strong id="pin"></strong><button id="share">复制邀请链接</button></div>
  <form id="rename" class="nameplate">
   <label for="roomName">车手昵称<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4-12 12-5 1zM13 7l4 4"/></svg></label>
@@ -86,6 +91,7 @@ html.rotated #panel[open]{overflow:auto}
   <button id="roomRandomName" class="shuffle" type="button" title="随机取名" aria-label="随机取名" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01"/></svg></button>
   <button id="saveName" type="submit" disabled>改名</button>
  </form>
+ <div id="roomTrip" hidden><span id="tripStatus"></span><button id="roomSetup" hidden>切换路线</button></div>
  <div id="members" aria-label="准备区车手"></div>
  <div class="inline"><button id="weather">中雨</button><button id="roomTime">白天</button><button class="primary" id="start" disabled>等待车友</button><button id="out">离开</button></div>
 </div>
@@ -96,7 +102,7 @@ html.rotated #panel[open]{overflow:auto}
  <div class="routeLabel"><b>选择路线</b><strong id="routeName" aria-live="polite"></strong><span class="km">3.00 KM</span><span id="condition"></span><span class="shifts"><button id="previousRoute" type="button" aria-label="上一条路线">‹</button><button id="nextRoute" type="button" aria-label="下一条路线">›</button></span></div>
  <div id="places" role="group" aria-label="选择路线"></div>
 </section>
-<footer><span>W　油门　　 S　刹车 / 长按倒车　　 A D　转向　　 空格　手刹漂移　　 Tab　视角　　 L　车灯</span><span>V15　 /　 1–6 人</span></footer>
+<footer><span>W　油门　　 S　刹车 / 长按倒车　　 A D　转向　　 空格　手刹漂移　　 Tab　视角　　 L　车灯</span><span>V16　 /　 1–6 人</span></footer>
 </section>
 <section id="inspection" hidden>
  <div class="upper">
@@ -119,6 +125,7 @@ html.rotated #panel[open]{overflow:auto}
  </div>
 </section>
 <nav id="tools">
+<button id="training" title="弯道练习、漂移辅助与预加载">练弯 · 设置</button>
 <button id="testCar" title="碰撞试验（C）">试撞</button>
 <button id="inspect" title="全屏看车（P）">看车</button>
 <button id="quality" title="切换画质（G）">高清</button>
@@ -141,7 +148,17 @@ html.rotated #panel[open]{overflow:auto}
 <div id="hint"></div><div id="toast" role="status"></div>
 <div id="split"><div id="pace" hidden><span id="paceCar"></span><strong id="paceGap"></strong></div><b id="time">00:00.00</b><div id="distance">0 / 3000 M</div><div class="bar"><span id="meters"></span><i id="pacePoint" hidden></i></div></div>
 <div id="speedo"><div><b id="gear">N</b><strong id="speed">000</strong><small>KM/H</small></div><div class="bar"><span id="rpm"></span></div></div>
-<div id="live"><button id="exit">离开</button><button id="camera">视角</button><button id="pause">暂停</button><button id="raceRain">中雨</button><button id="raceTime">白天</button><button id="light">关灯</button><span id="fps"></span></div>
+<div id="live"><button id="exit">离开</button><button id="camera">视角</button><button id="pause">暂停</button><button id="raceRain">中雨</button><button id="raceTime">白天</button><button id="light">关灯</button><button id="journey" aria-expanded="false" aria-controls="driveTray">更多</button><span id="fps"></span></div>
+<div id="driveTray" hidden>
+ <div class="tripKeys">
+  <button id="beep" title="按住鸣笛（E）">喇叭</button><button id="flash" title="闪大灯（X）">闪灯</button>
+  <button id="warn" aria-pressed="false" title="双闪（Z）">双闪</button><button id="recover">修车</button>
+  <button id="flowLive">车流</button><button id="chooseRoute">换图</button>
+  <button id="copyRoom">邀请</button>
+ </div>
+ <button id="driftLive">漂移辅助</button><button id="openFilm">回放</button>
+</div>
+<div id="turnCoach" hidden></div><div id="hazardLight" hidden>双闪</div>
 <div id="touch">
  <section id="wheel" role="slider" aria-label="方向盘，转动轮圈或左右拖动，松手回正" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" tabindex="0">
   <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
@@ -178,10 +195,40 @@ html.rotated #panel[open]{overflow:auto}
  <div id="pedals"><button data-key="KeyS">刹车</button><button data-key="Space">手刹</button><button data-key="KeyW">油门</button></div>
 </div>
 </section>
+<section id="film" hidden aria-label="行车记录仪">
+ <div class="filmInfo"><strong>行车回放</strong><span id="filmPlace"></span><button id="filmClose">返回</button></div>
+ <div id="transport">
+  <div class="filmLine"><output id="cursor"></output><div id="scrub" tabindex="0" role="slider" aria-label="回放进度" aria-valuemin="0" aria-valuemax="30"><i></i><b></b><em hidden></em></div><output id="duration"></output></div>
+  <div class="filmButtons">
+   <button id="filmPlay" class="primary">暂停</button><button id="filmRestart">从头</button><button id="filmHit">撞击前</button>
+   <div id="movieSpeeds" role="group" aria-label="回放速度"><button data-speed=".25">¼×</button><button data-speed=".5">½×</button><button data-speed="1">1×</button><button data-speed="2">2×</button></div>
+   <button id="filmView" title="Tab 切换视角">跟车</button><button id="filmSave">保存视频</button>
+  </div>
+  <div class="filmTail"><span id="filmNote" role="status"></span><a id="filmDownload" hidden>下载视频</a></div>
+ </div>
+</section>
+<dialog id="nightDesk" aria-labelledby="deskTitle">
+ <div class="deskTop"><div><small>RAINLINE　/　16</small><h2 id="deskTitle">自由巡游</h2></div><button id="deskClose" aria-label="关闭">×</button></div>
+ <section id="deskBody">
+  <p id="deskLead"></p>
+  <div id="tripPlan"><div id="legRows"></div><div id="planAlert" role="status"></div></div>
+  <div class="deskRow" id="flowRow"><span>社会车流</span><div id="trafficChoices" class="choices"></div></div>
+  <div class="deskRow" id="assistRow"><span>漂移辅助</span><div id="assistChoices" class="choices"></div></div>
+  <div id="assistInfo"></div>
+  <div id="bendChoices"><button id="bendLeft"><b>左弯　405 m</b><span>练习短打转向</span></button><button id="bendRight"><b>右弯　584 m</b><span>练习收油控弯</span></button></div>
+  <label id="warmRow"><input type="checkbox" id="warm"><span>车库提前加载公共资源<small id="warmHint"></small></span></label>
+ </section>
+ <div id="deskButtons"></div>
+</dialog>
 <dialog id="guide"><form method="dialog"><button class="cross" aria-label="关闭">×</button><h2>驾驶手册</h2>
 <div class="manual" tabindex="0"><p>在「车手昵称」里取名或点「随机」，留空会自动分配。进房后也能在准备区改名，输入新昵称后点「改名」或按回车。</p>
 <p>好友房支持 2–6 人。通过邀请链接或 6 位房间码加入。所有车辆均可互撞，车损随比赛保留。地图、天气和时间跟随房主，车灯独立控制。擦碰路边障碍每次罚时 2 秒。</p>
 <dl>
+<dt>U</dt><dd>单人自由巡游。也可在「自由巡游」里创建 1–6 人车队，途中可加入。重庆、海湾赛车场连续绕圈，其余路线抵达尽头自动掉头。房主可随时切换车流和路线。</dd>
+<dt>E / X / Z</dt><dd>巡游中按住喇叭、闪大灯、切换双闪。R 原地修车，J 更改车流。手机点「更多」使用。</dd>
+<dt>I</dt><dd>回放最近 30 秒。空格暂停，左右键跳转一秒，Tab 换机位。停车后可在联机巡游中回看，联机竞赛结束后才能回看。保存的视频不含声音。</dd>
+<dt>O</dt><dd>切换漂移辅助。在「练弯 · 设置」里可单独挑战极光冰湾的两个弯，练习不写入个人纪录。</dd>
+<dt>锦标赛</dt><dd>连续跑三条路线，每站按名次得 10、8、6、4、2、1 分。退赛 0 分。首站发车后锁定阵容，第三站结算总冠军。</dd>
 <dt>W / ↑</dt><dd>起步、加速</dd>
 <dt>A D / ← →</dt><dd>转向。手机上旋转左下角的方向盘，也可以按住圆心左右拖动。拖得越远转向越大，松手自动回正。</dd>
 <dt>S / ↓</dt><dd>脚刹，停车后长按倒车</dd>
@@ -194,9 +241,9 @@ html.rotated #panel[open]{overflow:auto}
 <dt>L / Y / N</dt><dd>车灯、昼夜、天气</dd>
 <dt>V / T</dt><dd>雨刷、转向灵敏度</dd>
 <dt>G / M / F</dt><dd>画质、声音、帧率</dd>
-<dt>Esc / R / 退格键</dt><dd>单人暂停、重开、返回车库</dd>
+<dt>Esc / R / 退格键</dt><dd>单人暂停、计时赛重开或巡游修车、返回车库</dd>
 </dl></div>
-<button class="primary">知道了</button></form></dialog>
+<button class="primary" id="guideOK">知道了</button></form></dialog>
 <dialog id="panel"><div class="eyebrow" id="panelCourse"></div><h2 id="panelTitle"></h2><div id="results"></div><div id="panelActions" class="inline"></div></dialog>
 <aside id="bootIssue" role="alert" hidden><b>游戏还没载入</b><p id="issueText">请检查网络，或在手机自带浏览器中打开此页面。</p><button id="again" class="primary">重新加载</button><a href="/">返回首页</a></aside>
 <noscript>请在启用 JavaScript 的浏览器中打开雨径赛车。</noscript>
@@ -211,5 +258,5 @@ html.rotated #panel[open]{overflow:auto}
  });
 })();
 </script>
-<script type="module" src="rain.js?v=15" onerror="window.rainError()"></script>
+<script type="module" src="rain.js?v=16" onerror="window.rainError()"></script>
 </body></html>

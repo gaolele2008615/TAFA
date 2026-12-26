@@ -8,7 +8,7 @@ export const localX=(dx,dy)=>viewport.turned?dy:dx;
 export const localY=(dx,dy)=>viewport.turned?-dx:dy;
 let originals=[],wide=null;
 function landscapeRules(){
- // Read only the three stylesheets delivered by this game. Convert their
+ // Read only the stylesheets delivered by this game. Convert their
  // responsive breakpoints and physical units once. Let the CSS engine
  // continue evaluating every media rule, orientation change and resize.
  const flip={height:'width',width:'height',portrait:'landscape',landscape:'portrait'};

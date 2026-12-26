@@ -1,5 +1,5 @@
 // The browser owns the audio clock. The game supplies RPM and wheel/surface loads.
-let ctx, gain, engine, road, air, scrape, rev, thump, whistle, wiper, noise, lastGear=0, lastHit=0, lastTime=0;
+let hornLow,hornHigh,ctx, gain, engine, road, air, scrape, rev, thump, whistle, wiper, noise, lastGear=0, lastHit=0, lastTime=0;
 export function unlock(){
  if(!window.AudioContext)return;
  if(!ctx){
@@ -12,6 +12,9 @@ export function unlock(){
   }
   const motor=ctx.createOscillator();
   motor.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(21),new Float32Array([0,.34,0,.14,1,.15,.028,0,.51,0,0,0,.38,0,.02,0,.16,0,0,0,.17])));
+  hornLow=node(ctx.createOscillator(),'lowpass',1800);hornLow.source.frequency.value=412;
+  hornHigh=node(ctx.createOscillator(),'lowpass',2300);hornHigh.source.frequency.value=512;
+  hornLow.source.type=hornHigh.source.type='triangle';
   engine=node(motor,'lowpass',1200);rev=motor.frequency;
   noise=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate);let a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
   function wind(kind,f){const source=ctx.createBufferSource();source.buffer=noise;source.loop=true;return node(source,kind,f)}
@@ -26,6 +29,8 @@ export function mix(a,off){
  const t=ctx.currentTime;if(t-lastTime<.024)return;lastTime=t;
  const tune=(p,v,r=.032)=>p.setTargetAtTime(v,t,r);
  const v=Math.abs(a[3])/32,r=a[17];
+ const horn=off?0:a[163]||0;
+ tune(hornLow.amp,horn*.21,.01);tune(hornHigh.amp,horn*.16,.01);
  tune(gain.gain,off?0:.72);contactSound(a,t);if(a[31]===6){for(const n of [air,engine,road,scrape,wiper,whistle])tune(n.amp,0);return}
  tune(rev,19.6+117.4*r);tune(engine.hz,780+1700*r);
  tune(engine.amp,(a[55]===1||a[55]===3)?0:.09+.102*a[25]+.073*r);

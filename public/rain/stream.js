@@ -4,8 +4,81 @@
 // A failed <script> element can't be reused. Avoid dynamic evaluation
 // and leave the host page's script loader untouched.
 const backoff=n=>new Promise(done=>setTimeout(done,340*n*n));
-// Only the small deployment index is warmed in the garage. No vehicle,
-// panorama or game code is downloaded until the player requests a mode.
+// Share each immutable transfer with the first drive. Do not create WebGL
+// or compile WASM in the garage. The window is limited to two requests and
+// six common chunks; car and route choices never invalidate that work.
+let warming=false,started=false,expiry,warmTimer,wave=0;
+const early=new Map();
+const allowed=()=>!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'');
+export const warmAllowed=allowed;
+export function warmGarage(enable,report=()=>{}){
+ if(started)return;
+ if(!enable||!allowed()){
+  wave++;warming=false;clearTimeout(warmTimer);clearTimeout(expiry);
+  for(const it of early.values())it.abort.abort();
+  early.clear();return;
+ }
+ // Initial pageshow often fires before the delay. A second enable must
+ // leave the scheduled fetch alone, or a fast page never warms up.
+ if(warming)return;
+ const token=++wave;
+ warming=true;
+ warmTimer=setTimeout(async()=>{
+  if(document.hidden||!allowed()){warming=false;return}
+  try{
+   const {streams,release}=await manifest();
+   if(release!==16||!streams||started||!warming||token!==wave)return;
+   // Discard decoded copies on a long unattended visit. Immutable HTTP
+   // cache entries can still be used later without holding the JS buffers.
+   expiry=setTimeout(()=>{if(!started){early.clear();warming=false}},45000);
+   let downloaded=0;
+   await Promise.all(Object.values(streams).map(async stream=>{
+    for(const [file,size,wire] of stream.parts.slice(0,3)){
+     if(started||!warming||token!==wave||document.hidden||!allowed()||early.has(file))return;
+     const item={abort:new AbortController(),progress:0};
+     early.set(file,item);
+     item.task=(async()=>{
+      let timeout;
+      function advance(bytes){
+       clearTimeout(timeout);timeout=setTimeout(()=>item.abort.abort(),12500);
+       item.progress=Math.floor(wire*bytes/size);
+       item.note?.(file,item.progress,false);
+      }
+      try{
+       advance(0);
+       const response=await fetch(file,{credentials:'same-origin',priority:'low',signal:item.abort.signal});
+       if(!response.ok)return;
+       const value=await block(response,size,advance);
+       downloaded+=wire;if(!started&&warming&&token===wave)report(downloaded);
+       return value;
+      }catch{}finally{clearTimeout(timeout)}
+     })();
+     if(!await item.task)return;
+    }
+   }));
+  }catch{}finally{if(token===wave&&!early.size)warming=false}
+ },280);
+}
+async function block(response,bytes,progress){
+ if(!response.body?.getReader){
+  const value=new Uint8Array(await response.arrayBuffer());
+  if(value.length!==bytes)throw Error('Invalid asset length');
+  return value;
+ }
+ const reader=response.body.getReader(),value=new Uint8Array(bytes);
+ let n=0;
+ while(true){
+  const part=await reader.read();
+  if(part.done)break;
+  if(n+part.value.length>bytes){await reader.cancel();throw Error('Invalid asset size')}
+  value.set(part.value,n);n+=part.value.length;progress(n);
+ }
+ if(n!==bytes)throw Error('Invalid asset length');
+ return value;
+}
+export function enterGame(){
+ started=true;warming=false;clearTimeout(warmTimer);clearTimeout(expiry);
+}
 let hint,at=0;
 export function manifest(){
  if(!hint||performance.now()-at>60000){
@@ -40,6 +113,7 @@ export async function script(src){
 }
 export function installStreaming(paths,streams,notify,width=3,packs=[],scene,full=false){
  window.rainScript=src=>script(src).catch(err=>{notify(0,0,false,err);throw err});
+ enterGame();
  const assets=new Map();
  let goal=0,received=0;
  for(const [key,v] of Object.entries(streams)){
@@ -61,6 +135,14 @@ export function installStreaming(paths,streams,notify,width=3,packs=[],scene,ful
   }
  }
  async function read([file,bytes,packed],report=notify){
+  const warm=early.get(file);
+  if(warm){
+   early.delete(file);
+   warm.note=note;
+   note(file,warm.progress,false);
+   const value=await warm.task;
+   if(value?.length===bytes){note(file,packed,true);return value}
+  }
   for(let n=0;n<4;n++){
    const controller=new AbortController();
    let idle;
@@ -71,18 +153,10 @@ export function installStreaming(paths,streams,notify,width=3,packs=[],scene,ful
    try{
     const res=await fetch(file,{cache:n?'reload':'default',credentials:'same-origin',signal:controller.signal});
     if(!res.ok)throw Error('HTTP '+res.status);
-    let value;
-    if(res.body?.getReader){
-     const reader=res.body.getReader();value=new Uint8Array(bytes);let nread=0;
-     while(true){
-      const part=await reader.read();if(part.done)break;
-      if(nread+part.value.length>bytes){await reader.cancel();throw Error('Invalid asset size')}
-      value.set(part.value,nread);nread+=part.value.length;reset();
-      if(report===notify&&nread<bytes)note(file,Math.floor(packed*nread/bytes),false);
-     }
-     if(nread!==bytes)throw Error('Invalid asset length');
-    }else value=new Uint8Array(await res.arrayBuffer());
-    if(value.length!==bytes)throw Error('Invalid asset length');
+    const value=await block(res,bytes,nread=>{
+     reset();
+     if(report===notify&&nread<bytes)note(file,Math.floor(packed*nread/bytes),false);
+    });
     if(report!==notify)report(packed,false);
     else note(file,packed,true);
     return value;
@@ -93,8 +167,8 @@ export function installStreaming(paths,streams,notify,width=3,packs=[],scene,ful
   }
  }
  // Independent car and panorama packs are indexed by the C# resource
- // reader. A showroom and a room can reveal any model without another
- // load boundary. Single-player loads just one family. City day/night
+ // reader. Only the showroom loads all six models. Rooms request their
+ // current mask. Single-player loads just one family. City day/night
  // are paired to keep a mid-race lighting change instantaneous.
  const payload=window.rainPacks=new Array(packs.length),tasks=new Map();
  function required(setup,everyCar){
@@ -112,12 +186,13 @@ export function installStreaming(paths,streams,notify,width=3,packs=[],scene,ful
   function car(id){add(id);add([22,23,24,23,24,24][id])}
   car(setup.car);add(21);
   if(setup.course===1){add(7);add(8)}
-  else add(({2:9,3:10,9:11})[setup.course]??6);
+  else if(setup.course!==10)add(({2:9,3:10,9:11})[setup.course]??6);
   // Only layers that can produce a non-empty batch in RoutesBuild.
   // Order matches Rainline.PlantNames. Empty entries are intentional.
-  const foliage=[[0,1,2,3,4,5,6,7,8],[0,3],[0,1,2,3,7],[0,1,2,3,7,8],[0,1,2],[],[],[3],[],[1]];
+  const foliage=[[0,1,2,3,4,5,6,7,8],[0,3],[0,1,2,3,7],[0,1,2,3,7,8],[0,1,2],[],[],[3],[],[1],[0]];
   for(const id of foliage[setup.course])add(12+id);
-  if(everyCar)for(let id=0;id<6;id++)car(id);
+  const mask=everyCar===true?63:everyCar|0;
+  if(mask)for(let id=0;id<6;id++)if(mask&(1<<id))car(id);
   return Array.from(need);
  }
  const length=ids=>ids.reduce((sum,id)=>sum+packs[id].parts.reduce((n,p)=>n+p[2],0),0);

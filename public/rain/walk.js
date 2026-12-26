@@ -1,6 +1,6 @@
-import {viewport} from './landscape.js?v=15';
-import {orbit} from './gesture.js?v=15';
-import {setup,lamps,rains,names} from './garage.js?v=15';
+import {viewport} from './landscape.js?v=16';
+import {orbit} from './gesture.js?v=16';
+import {setup,lamps,rains,names} from './garage.js?v=16';
 
 const viewpoints=['前侧','正侧','后侧','正后','大灯','轮毂','尾灯','俯视','正前'];
 const order=[0,1,3,2,4,5];
