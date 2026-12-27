@@ -18,14 +18,14 @@ export function bindWheel(node,begin) {
  }
  function setAngle(a){
   const angle=maxAngle*limit(a/maxAngle);
-  // The first two degrees absorb thumb jitter. A progressive rack gives
-  // more travel for small inputs and still reaches full steering lock.
-  const magnitude=Math.max(0,(Math.abs(angle)-2)/(maxAngle-2));
-  value=Math.sign(angle)*magnitude*(.61+.39*magnitude);
+  // Keep a small centre detent. Short movements command useful lock
+  // while the smooth arc never clips before the physical stop.
+  const m=Math.max(0,(Math.abs(angle)-1.15)/(maxAngle-1.15));
+  value=Math.sign(angle)*m*(1+.19*(1-m)*(1-m));
   paint(angle);
  }
  function settle(now){
-  const t=Math.min(1,Math.max(0,(now-returnStart)/162));
+  const t=Math.min(1,Math.max(0,(now-returnStart)/120));
   paint(returnFrom*(1-t)*(1-t)*(1+.7*t));
   raf=t<1?requestAnimationFrame(settle):0;
  }
@@ -50,7 +50,9 @@ export function bindWheel(node,begin) {
   if(radius<1)return;
   const cx=box.left+box.width*.5,cy=box.top+box.height*.5;
   const x=localX(e.clientX-cx,e.clientY-cy),y=localY(e.clientX-cx,e.clientY-cy);
-  grip={id:e.pointerId,cx,cy,radius,x,y,a:deg,heading:Math.atan2(y,x),mode:Math.hypot(x,y)<radius*.54?'slide':''};
+  // Grabbing during the cosmetic return must not reapply the old lock.
+  if(deg!==0)setAngle(0);
+  grip={id:e.pointerId,cx,cy,radius,x,y,a:deg,heading:Math.atan2(y,x),mode:Math.hypot(x,y)<radius*.63?'slide':''};
   // Capture can be unavailable when a browser cancels a pointer during
   // a resize. Window listeners below also handle that case.
   try{node.setPointerCapture(e.pointerId)}catch{}
@@ -63,7 +65,7 @@ export function bindWheel(node,begin) {
   if(e.cancelable)e.preventDefault();
   const x=localX(e.clientX-g.cx,e.clientY-g.cy),y=localY(e.clientX-g.cx,e.clientY-g.cy),dx=x-g.x,dy=y-g.y;
   if(!g.mode){
-   if(dx*dx+dy*dy<4)return;
+   if(dx*dx+dy*dy<1.5)return;
    const radial=dx*g.x+dy*g.y,tangent=dy*g.x-dx*g.y;
    g.mode=Math.abs(tangent)>.72*Math.abs(radial)?'turn':'slide';
   }
@@ -87,7 +89,12 @@ export function bindWheel(node,begin) {
  function end(e){if(grip&&e.pointerId===grip.id)release(true)}
  node.addEventListener('pointerdown',down);
  node.addEventListener('lostpointercapture',end);
- window.addEventListener('pointermove',move,{passive:false});
+ window.addEventListener('pointermove',e=>{
+  if(!grip||e.pointerId!==grip.id)return;
+  const samples=e.getCoalescedEvents?.();
+  if(samples?.length&&grip.mode!=='slide')for(const point of samples)move(point);
+  move(e);
+ },{passive:false});
  for(const event of ['pointerup','pointercancel'])window.addEventListener(event,end);
  for(const event of ['pagehide','blur','orientationchange'])window.addEventListener(event,reset);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()});

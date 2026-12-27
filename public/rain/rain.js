@@ -1,4 +1,4 @@
-import {viewport} from './landscape.js?v=16';
+import {viewport,localY} from './landscape.js?v=16';
 import {recorder} from './camera.js?v=16';
 import {nightMenu,state as trip,coaching,cupTable,flowName} from './night.js?v=16';
 import {installStreaming,manifest,script,enterGame} from './stream.js?v=16';
@@ -28,7 +28,8 @@ if(touch){
  const tray=document.getElementById('driveTray');
  for(const id of ['raceRain','raceTime','light'])tray.append(document.getElementById(id));
 }
-const track=$('track'),keys={KeyW:1,ArrowUp:1,KeyS:2,ArrowDown:2,KeyA:4,ArrowLeft:4,KeyD:8,ArrowRight:8,Space:16,KeyH:32};
+const track=$('track'),keys={KeyW:1,ArrowUp:1,KeyS:2,ArrowDown:2,KeyA:4,ArrowLeft:4,KeyD:8,ArrowRight:8,Space:16,KeyH:32,ShiftLeft:64,ShiftRight:128};
+let pedalLift=0;
 const wheel=bindWheel($('wheel'),()=>{unlock();if(mode===4)setMode(1)});
 const tags=Array.from({length:colour.length},(_,i)=>{let el=document.createElement('span');el.className='tag';el.style.setProperty('--paint',colour[i]);el.hidden=true;$('tags').append(el);return el});
 const isHost=()=>room&&room.state?.host===room.id;
@@ -439,15 +440,34 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){held=0;sil
 $('panel').oncancel=e=>{e.preventDefault();if(dialogType==='pause')pause();else if(dialogType==='leave')clearPanel();else if(dialogType==='confirm'){if(self()?.finish)finishRoom();else clearPanel()}};
 for(let b of document.querySelectorAll('[data-key]')){
  const bit=keys[b.dataset.key],fingers=new Set();
+ // Slide the same thumb upward to feather the accelerator.
+ let accelerator=null;
+ function lift(amount){
+  pedalLift=amount;
+  b.classList.toggle('feather',amount>0);
+  b.textContent=amount>0?Math.round((1-amount)*100)+'%':'油门';
+  b.style.setProperty('--pedal',((1-amount)*100).toFixed(1)+'%');
+ }
+ if(bit===1)b.onpointermove=e=>{
+  if(e.pointerId!==accelerator?.id)return;
+  const rise=-localY(e.clientX-accelerator.x,e.clientY-accelerator.y);
+  const next=Math.min(1,Math.max(0,(rise-6)/accelerator.stroke));
+  if(next!==pedalLift)lift(next);
+ };
  b.onpointerdown=e=>{
   e.preventDefault();unlock();if(mode===4&&bit===1)setMode(1);
+  if(bit===1&&!accelerator){
+   const box=b.getBoundingClientRect();
+   accelerator={id:e.pointerId,x:e.clientX,y:e.clientY,stroke:Math.max(56,Math.min(94,(viewport.turned?box.width:box.height)*1.25))};
+  }
   fingers.add(e.pointerId);try{b.setPointerCapture(e.pointerId)}catch{}
   held|=bit;b.classList.add('pressed');
  };
  b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
+  if(accelerator?.id===e.pointerId){accelerator=null;lift(0)}
   fingers.delete(e.pointerId);if(!fingers.size){held&=~bit;b.classList.remove('pressed')}
  };
- const reset=()=>{fingers.clear();held&=~bit;b.classList.remove('pressed')};
+ const reset=()=>{if(accelerator){accelerator=null;lift(0)}fingers.clear();held&=~bit;b.classList.remove('pressed')};
  wheel.onReset(reset);
  addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);b.oncontextmenu=e=>e.preventDefault();
 }
@@ -646,12 +666,14 @@ if(touch){
 window.rainDrive={
  read(a){
   a.fill(0);if(mode===2&&room&&room.now()>=raceStarted)mode=3;
-  a[0]=serial;a[1]=mode;a[2]=room?.id??0;a[3]=held;a[4]=pulse;a[5]=setup.rain;a[6]=low?1:0;pulse=0;
+  a[0]=serial;a[1]=mode;a[2]=room?.id??0;a[3]=held&63;a[4]=pulse;a[5]=setup.rain;a[6]=low?1:0;pulse=0;
   a[176]=+trip.tour;a[177]=room?.state?.traffic??trip.traffic;
   if(isMulti()&&trip.tour){
    a[178]=Math.max(0,(room.now()-raceStarted)/1000);
    for(let i=0;i<6;i++)a[179+i]=room.signal(i);
   }
+  // Local input only. Slot 193 defaults to zero for earlier V16 pages.
+  a[193]=(held&1)?Math.max(pedalLift,(held&192) ? .5 : 0):0;
   a[185]=trip.signal;a[186]=trip.aid;a[187]=trip.bend;
   if(film.active){film.read(a);a[3]=a[4]=0}
   a[127]=touch&&(mode===1||mode===3)&&!reviewing&&!dialogType?wheel.value:0;

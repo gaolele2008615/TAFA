@@ -4,14 +4,14 @@ import {warmGarage,warmAllowed} from './stream.js?v=16';
 const $=id=>document.getElementById(id);
 const show=(id,yes)=>$(id).hidden=!yes;
 const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value};
-const flows=['关闭','普通','繁忙'],assists=['进阶','标准','易控'];
+const flows=['关闭','普通','繁忙'],assists=['进阶','拟真','易控'];
 const pref=(key,fallback)=>{
  try{const raw=localStorage.getItem('rain.night.'+key);return raw!==null&&/^[0-2]$/.test(raw)?Number(raw):fallback}catch{return fallback}
 };
 const save=(key,value)=>{try{localStorage.setItem('rain.night.'+key,String(value))}catch{}};
 const tips=[
- '保持更长的侧滑，出弯需要主动反打。',
- '沿用熟悉的转向和回正力度，轻点手刹起漂。',
+ '减弱车身稳定辅助，反打过晚会甩尾。',
+ '自己控制油门和反打。按住 Shift 半油门，手机按住油门上滑收油。',
  '放宽起漂时机，松手后辅助收住车尾。'
 ];
 export const flowName=n=>flows[n]+'车流';

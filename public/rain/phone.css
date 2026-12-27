@@ -233,3 +233,7 @@ body:not(.play) #tools{transform:translateY(var(--garage-shift,0px))}
  .touch #hud #hint{bottom:calc(var(--sb) + 78px);max-width:33vw}
  .touch #hud #split{padding-inline:6px}
 }
+.touch #touch #pedals button[data-key=KeyW].feather{
+ background:linear-gradient(to top,#ffcc4a var(--pedal),#20323eec var(--pedal));
+ color:white;text-shadow:0 1px 3px #071018,0 0 5px #071018;font-variant-numeric:tabular-nums
+}

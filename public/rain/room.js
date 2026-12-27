@@ -342,7 +342,14 @@ export class Room{
    if(this.state.kind==='cruise'&&this.state.phase==='run'&&!p.ready)continue;
    const q=this.tracks.get(p.id);if(!q?.length)continue;
    const last=q.at(-1),age=now-last.at;
-   if(age>690&&this.state.phase==='run'&&now-this.state.at>950)continue;
+   const late=age>690&&this.state.phase==='run'&&now-this.state.at>950;
+   if(late){
+    // A late join can block a parked driver's next pose while uploading
+    // its mesh. Hold only the last stationary pose, never extrapolate it.
+    // Moving cars, missing sockets and races keep the normal timeout.
+    if(age>1900||!this.current||this.state.kind!=='cruise'||!p.ready||
+       Math.abs(last.d[3])>.12||Math.hypot(last.v[0],last.v[1])>.15||Math.abs(last.v[2])>.05)continue;
+   }
    const dz=last.d[0]-(this.station||0);
    const dist=Math.abs(loop?shortArc(dz):dz);
    // Nearby rivals are projected to contact time. Far cars run behind
@@ -356,7 +363,7 @@ export class Room{
    for(let j=0;j<10;j++){
     const delta=b.d[j]-a.d[j];out[i+1+j]=a.d[j]+(j===2?wrap(delta):j===0&&loop?shortArc(delta):delta)*t;
    }
-   const dt=clamp((target-b.at)*.001,0,.085+.127*close);
+   const dt=late?0:clamp((target-b.at)*.001,0,.085+.127*close);
    out[i+1]+=dt*b.v[0];out[i+2]+=dt*b.v[1];out[i+3]=wrap(out[i+3]+dt*b.v[2]);
    if(loop&&this.state.phase==='run')out[i+1]-=3000*Math.floor(out[i+1]/3000);
    if(!extra){out[112+3*p.id]=b.v[0];out[113+3*p.id]=b.v[1];out[114+3*p.id]=age}
