@@ -1,5 +1,5 @@
-import {setup,paint,routes,tripOrder,planImage} from './garage.js?v=16';
-import {warmGarage,warmAllowed} from './stream.js?v=16';
+import {setup,paint,routes,tripOrder,planImage} from './garage.js?v=17';
+import {warmGarage,warmAllowed} from './stream.js?v=17';
 
 const $=id=>document.getElementById(id);
 const show=(id,yes)=>$(id).hidden=!yes;
@@ -77,17 +77,20 @@ export function nightMenu(host){
  let lastCup;
  function open(kind){
   const cup=kind==='cup',cruise=kind==='cruise',drill=kind==='drill',switching=kind==='route';
-  const lobby=kind==='friends';
+  const lobby=kind==='friends',tandem=kind==='tandem';
   if(switching&&!canLead())return;
   const road=routes[setup.course];
   const buttons=[];
-  text('deskTitle',cup?'好友锦标赛':cruise?'自由巡游':drill?'弯道练习与设置':lobby?'好友联机':'切换巡游路线');
+  text('deskTitle',tandem?'漂移追走赛':cup?'好友锦标赛':cruise?'自由巡游':drill?'弯道练习与设置':lobby?'好友联机':'切换巡游路线');
   dialog.dataset.kind=kind;
-  show('tripPlan',cup||switching);
+  show('tripPlan',cup||switching);show('chaseGuide',tandem);
   show('flowRow',cruise);show('assistRow',drill||cruise);show('assistInfo',drill||cruise);
   show('bendChoices',drill);show('warmRow',drill);show('planAlert',cup||switching);
   let desc='';
-  if(cruise){
+  if(tandem){
+   desc=road+'　/　2–6 人　/　3.00 km';
+   buttons.push(option('createTandem','创建追走房',run(()=>host.create('tandem'))),option('joinTandem','加入房间',run(host.join)));
+  }else if(cruise){
    desc=road+'　·　'+([4,10].includes(setup.course)?'连续绕圈':'到达尽头自动掉头')+'。随时停车、调头，也可以边开边等朋友加入。';
    choices('trafficChoices',flows,state.traffic,flow);
    buttons.push(option('startCruise','单人巡游',run(()=>host.solo(0,true))),option('createCruise','车队巡游  1–6 人',run(()=>host.create('cruise'))));
@@ -96,7 +99,7 @@ export function nightMenu(host){
    buttons.push(option('applyAssist','返回车库',close));
   }else if(lobby){
    desc='当前车手　'+($('name').value.trim()||'随机昵称')+'　/　'+road+'。回到车库可以调整昵称和车辆。';
-   buttons.push(option('meetCruise','车队巡游',()=>open('cruise')),option('meetCup','锦标赛',()=>open('cup')),
+   buttons.push(option('meetCruise','车队巡游',()=>open('cruise')),option('meetTandem','漂移追走',()=>open('tandem')),option('meetCup','锦标赛',()=>open('cup')),
     option('meetRace','好友竞赛',run(()=>host.create('race'))),option('meetJoin','加入',run(host.join)));
   }else{
    desc=cup?'选三条不同路线，每站前六名依次获 10、8、6、4、2、1 分。首站发车后锁定阵容。':
@@ -134,7 +137,7 @@ export function nightMenu(host){
   if(!dialog.open)dialog.showModal();
   $('deskBody').scrollTop=0;
  }
- for(const [id,kind] of [['cruise','cruise'],['cup','cup'],['training','drill'],['roomSetup','route'],['chooseRoute','route']])
+ for(const [id,kind] of [['cruise','cruise'],['tandem','tandem'],['cup','cup'],['training','drill'],['roomSetup','route'],['chooseRoute','route']])
   $(id).onclick=()=>open(kind);
  for(const [id,bend] of [['bendLeft',405],['bendRight',584]])$(id).onclick=run(()=>{
   setup.course=9;paint();host.solo(bend,false);
@@ -159,6 +162,9 @@ export function nightMenu(host){
   $('driveTray').classList.toggle('tour',tour);
   show('copyRoom',tour&&!!room);show('chooseRoute',tour&&canLead());show('flowLive',tour&&canLead());
   show('openFilm',!room||tour||!!host.finished());
+  show('openPhoto',(!room||tour)&&host.canPhoto());
+  show('tuneLive',host.canTune());
+  show('hideHud',host.canClean());
   text('flowLive','车流 · '+flows[selected()]);text('driftLive','漂移 · '+assists[state.aid]);
   $('warn').setAttribute('aria-pressed',String(state.warn));show('hazardLight',tour&&state.warn);
  }
@@ -183,7 +189,7 @@ export function nightMenu(host){
  $('copyRoom').onclick=host.invite;
  $('openFilm').onclick=()=>{tray(false);host.film()};
  const prompt=new URLSearchParams(location.search).get('play');
- if(!location.hash&&['friends','cup','cruise','drill'].includes(prompt))open(prompt);
+ if(!location.hash&&['friends','cup','cruise','drill','tandem'].includes(prompt))open(prompt);
  return {open,close,refresh,command,releaseAll,collapse:()=>tray(false)};
 }
 

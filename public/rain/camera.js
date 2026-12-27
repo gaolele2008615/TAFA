@@ -1,6 +1,6 @@
-import {exportMix} from './motor.js?v=16';
-import {viewport} from './landscape.js?v=16';
-import {routes} from './garage.js?v=16';
+import {exportMix} from './motor.js?v=17';
+import {viewport} from './landscape.js?v=17';
+import {routes} from './garage.js?v=17';
 
 const $=id=>document.getElementById(id);
 const txt=(id,string)=>{if($(id).textContent!==string)$(id).textContent=string};

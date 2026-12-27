@@ -1,14 +1,16 @@
-import {viewport,localY} from './landscape.js?v=16';
-import {recorder} from './camera.js?v=16';
-import {nightMenu,state as trip,coaching,cupTable,flowName} from './night.js?v=16';
-import {installStreaming,manifest,script,enterGame} from './stream.js?v=16';
-import {testBay} from './lab.js?v=16';
-import {setup,lamps,rains,names,routes,paint,remember,setNight,sharedRoute} from './garage.js?v=16';
-import {walk} from './walk.js?v=16';
-import {Room} from './room.js?v=16';
-import {bindWheel} from './wheel.js?v=16';
-import {initIdentity,syncIdentity} from './identity.js?v=16';
-import {unlock as wakeAudio,silence as stopAudio,mix as playAudio} from './motor.js?v=16';
+import {photographer} from './photo.js?v=17';
+import {workshop,finishFor} from './tune.js?v=17';
+import {viewport,localY} from './landscape.js?v=17';
+import {recorder} from './camera.js?v=17';
+import {nightMenu,state as trip,coaching,cupTable,flowName} from './night.js?v=17';
+import {installStreaming,manifest,script,enterGame} from './stream.js?v=17';
+import {testBay} from './lab.js?v=17';
+import {setup,lamps,rains,names,routes,paint,remember,setNight,sharedRoute,revealShelf} from './garage.js?v=17';
+import {walk} from './walk.js?v=17';
+import {Room} from './room.js?v=17';
+import {bindWheel} from './wheel.js?v=17';
+import {initIdentity,syncIdentity} from './identity.js?v=17';
+import {unlock as wakeAudio,silence as stopAudio,mix as playAudio} from './motor.js?v=17';
 // Some embedded mobile browsers provide a disabled AudioContext. Gameplay
 // and the three-finger controls must remain available on those devices.
 let blocked=false;
@@ -21,7 +23,7 @@ const pad=(v,n=2)=>String(v).padStart(n,'0');
 const stamp=n=>{n=Math.max(0,Math.floor(n*100));return pad(Math.floor(n/6000))+':'+pad(Math.floor(n/100)%60)+'.'+pad(n%100)};
 let mode=0,serial=1,held=0,pulse=0,ready=false,loading,game,room=null,muted=false,low=matchMedia('(pointer:coarse)').matches;
 let scene={...setup};
-let wanted=0,frame=new Float32Array(176),sendAt=0,noticeAt=0,paintAt=0,showFps=false,round=0,dialogType='',lastStatus='',raceStarted=0;
+let wanted=0,frame=new Float32Array(216),sendAt=0,noticeAt=0,paintAt=0,showFps=false,round=0,dialogType='',lastStatus='',raceStarted=0;
 const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 document.documentElement.classList.toggle('touch',touch);
 if(touch){
@@ -37,6 +39,8 @@ const isMulti=()=>!!room&&mode>=2&&mode<=3;
 const self=()=>room?.state?.players.find(p=>p.id===room.id);
 function clearPanel(){if($('panel').open)$('panel').close();dialogType=''}
 function notice(v){if(!mode){txt('status',v);return}txt('toast',v);noticeAt=performance.now()+2300}
+const tandem=()=>room?.state?.kind==='tandem';
+const points=p=>p?.score?.[1]||0;
 let reviewing=false;
 function showReview(now){
  if(reviewing===now)return;
@@ -48,7 +52,8 @@ function showReview(now){
 let carryDamage=-1,challenge=false;
 let hintTimer,hintPending=false;
 function setMode(m,reset=true){
- film.close(false);desk.close();trip.reset();
+ if(mode===5)viewer.cancel();
+ photo.close(false);tuning.close(false);film.close(false);desk.close();trip.reset();
  if(room){trip.tour=room.state?.kind==='cruise';trip.bend=0}
  else if(m!==1){trip.tour=false;trip.bend=0}
  showReview(false);
@@ -66,24 +71,42 @@ function setMode(m,reset=true){
  if(m){track.focus({preventScroll:true});fit()}else silence();
 }
 function home(msg=''){
+ revealShelf();
  document.body.classList.remove('inRoom');
  requestId++;room?.close();room=null;round=0;wanted=0;setMode(0);syncIdentity('',false);
  show('home',true);show('actions',true);show('garage',false);show('loading',false);show('join',false);show('demo',true);
  paint();txt('status',msg);txt('code','');$('code').value='';
  history.replaceState(null,'',location.pathname);for(const el of tags)el.hidden=true;
 }
+const finishDock=$('finishDock'),viewHeader=$('inspection').querySelector('.upper');
+let framing=false;
 function fit(){
  if(viewport.width<2||viewport.height<2)return;
+ let h=viewport.height;
+ if(mode===5&&finishDock.offsetHeight){
+  // A taller phone control bar must not cover the front wheels being
+  // recoloured. Render at the new aspect ratio, without stretching the car
+  // or discarding a hand-picked camera angle and optical zoom.
+  const top=viewHeader.offsetHeight+3,bottom=finishDock.offsetTop-4;
+  h=Math.max(80,Math.floor(Math.min(h,bottom/.94,(bottom-top)/.77)));
+  track.style.setProperty('height',h+'px','important');
+  track.style.top=Math.max(0,Math.round(top-h*.17))+'px';
+  framing=true;
+ }else if(framing){
+  track.style.removeProperty('height');track.style.removeProperty('top');framing=false;
+ }
  const cap=touch?(low?1152:1440):1920;
- const width=2*Math.max(1,Math.round(Math.min(cap,viewport.width*Math.min(devicePixelRatio||1,touch?2.1:1.5),(touch?cap:1080)*viewport.width/Math.max(viewport.height,1))/2));
- const height=2*Math.max(1,Math.round(.5*width*viewport.height/viewport.width));
+ const width=2*Math.max(1,Math.round(Math.min(cap,viewport.width*Math.min(devicePixelRatio||1,touch?2.1:1.5),(touch?cap:1080)*viewport.width/h)/2));
+ const height=2*Math.max(1,Math.round(.5*width*h/viewport.width));
  if(track.width!==width||track.height!==height){track.width=width;track.height=height}
 }
-new ResizeObserver(fit).observe(document.documentElement);window.addEventListener('pageshow',fit);window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);fit();
+const viewSize=new ResizeObserver(fit);
+for(const el of [document.documentElement,finishDock,viewHeader])viewSize.observe(el);
+window.addEventListener('pageshow',fit);window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);fit();
 function progress(n){room?.progress(n);$('amount').textContent=Math.round(n)+'%';$('loading').querySelector('progress').value=n;}
 function status(s){txt('status',s)}
 let ensurePacks,requestId=0;
-async function prepare(all=wanted===5){
+async function prepare(all=false){
  const next={...setup},id=++requestId;
  enterGame();
  // Keep Unity on a fully loaded car and map while switching. If a player
@@ -133,7 +156,7 @@ function boot(first,all){
  show('loading',true);show('cancelLoad',!room);progress(1);txt('loadText','正在加载引擎…');
  loading=(async()=>{
   const {loader,streams,packs,release,...paths}=await manifest();
-  if(release!==16||!streams)throw Error('version');
+  if(release!==17||!streams)throw Error('version');
   if(!window.WebAssembly||!window.WebGL2RenderingContext)throw Error('webgl');
   // Otherwise the framework request waits for the loader to download,
   // parse and run. Warm the two HTTP cache entries on the play gesture.
@@ -156,7 +179,7 @@ function boot(first,all){
   },room||touch?2:3,packs,first,all);
   await script(loader);
   rearm();try{
-  const engine=window.createUnityInstance(track,{...paths,companyName:'Rainline',productName:'Rainline',productVersion:'16.0',devicePixelRatio:1,matchWebGLToCanvasSize:false,
+  const engine=window.createUnityInstance(track,{...paths,companyName:'Rainline',productName:'Rainline',productVersion:'17.0',devicePixelRatio:1,matchWebGLToCanvasSize:false,
    showBanner:(m,t)=>{if(t==='error'){console.error(m);abortLoad(Error('bootstrap'))}}},v=>{if(v>.89&&pct>85){progress(Math.max(pct,v*96));txt('loadText','准备进入'+routes[first.course]+'…')}});
   game=await Promise.race([engine,rejected]);
   tuneMacWebKit(track);
@@ -168,13 +191,18 @@ function boot(first,all){
   ready=true;
  })().catch(e=>{window.rainError(e.message==='webgl'?'浏览器未提供 WebGL 2。请用系统浏览器打开后再试。':'未能载入比赛。请检查网络，或用系统浏览器重新打开。');throw e});return loading;
 }
-async function launch(m,pursuit=false,bend=0,tour=false){
+async function launch(m,pursuit=false,bend=0,tour=false,customize=false){
  unlock();wanted=m;remember();show('home',false);status('');
  if(!ready){show('loading',true);show('cancelLoad',true)}
+ // A cancelled load may finish retrying after the next drive has
+ // already started. Only the launch that owns the current request may
+ // report a resource failure or send the player back to the garage.
+ const pending=prepare(),ticket=requestId;
  try{
-  if(!await prepare())return;
+  if(!await pending)return;
   if(wanted===m&&!room){
    trip.bend=bend;trip.tour=tour;challenge=m===1&&pursuit;setMode(m);
+   if(m===5&&customize)tuning.docked(true);
    // A shared cockpit link is opt-in. Never move a driver or an invited
    // player without their initial choice to start solo or watch the demo.
    const shared=new URLSearchParams(location.search);
@@ -183,12 +211,16 @@ async function launch(m,pursuit=false,bend=0,tour=false){
    if(!touch)notice(bend?'R 重练 · I 回放':tour?'E 喇叭 · X 闪灯 · Z 双闪 · I 回放':m===4?'赛道演示 · 按 R 亲自驾驶':'按 W 起步　·　Tab 切换视角')
   }
  }
- catch(e){console.error(e);home('载入失败，请刷新网页并确认浏览器支持 WebGL 2。')}
+ catch(e){
+  if(ticket!==requestId)return;
+  console.error(e);
+  home(ready?'车辆或赛道载入失败，请检查网络后重试。':'载入失败，请刷新网页并确认浏览器支持 WebGL 2。');
+ }
 }
 function setupRoom(join,kind='race',routes){
  const code=$('code').value.trim().toUpperCase();
  if(join&&!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){status('请输入完整的 6 位房间码');return}
- document.body.classList.add('inRoom');show('roomTrip',false);txt('roomKind',kind==='cup'?'好友杯':kind==='cruise'?'巡游':'好友房');
+ document.body.classList.add('inRoom');show('roomTrip',false);txt('roomKind',kind==='tandem'?'漂移追走':kind==='cup'?'好友杯':kind==='cruise'?'巡游':'好友房');
  unlock();let name=$('name').value.trim();try{localStorage.setItem('rain.name',name)}catch{}
  syncIdentity('',false);wanted=2;show('home',false);show('garage',true);txt('pin','······');txt('members','');$('share').disabled=true;$('start').disabled=true;$('weather').disabled=true;txt('start','连接中');status('正在连接房间…');
  const r=room=new Room((type,v)=>{
@@ -202,9 +234,10 @@ function setupRoom(join,kind='race',routes){
    }
   }
   if(type==='room')syncRoom(v);
+  if(type==='score'&&dialogType==='results'&&v.phase!=='result')tandemBoard();
   if(type==='progress'&&!mode)roster(v);
  });
- r.open({t:join?'join':'create',code,name,loaded:false,...setup,...(join?{}:{kind,traffic:trip.traffic,routes})});
+ r.open({t:join?'join':'create',code,name,loaded:false,...setup,style:finishFor(setup.car),...(join?{}:{kind,traffic:trip.traffic,routes})});
 }
 function roster(r){
  $('members').replaceChildren(...r.players.map(p=>{
@@ -225,7 +258,7 @@ async function supply(r){
  r.supplying=true;
  try{
   while(r===room&&r.state&&r.needs()){
-   const {course,mask=63}=r.state;
+   const {course,mask=511}=r.state;
    const grant=mask|r.loadedMask;
    if(ready&&scene.course===course&&scene.car===setup.car&&frame[56]===course&&frame[55]===setup.car){
     const inDrive=mode===3;
@@ -248,12 +281,12 @@ function syncRoom(r){
  setup.rain=r.rain;
  if(setup.night!==r.night)setNight(r.night);
  setup.course=r.course;
- const tour=r.kind==='cruise',cup=r.cup;
+ const tour=r.kind==='cruise',cup=r.cup,chase=r.kind==='tandem';
  if(changing&&mode)notice((setup.night?'夜晚':'白天')+'  /  '+rains[setup.rain]);
  paint();show('raceRain',isHost());show('raceTime',isHost());$('weather').disabled=$('roomTime').disabled=!isHost();
- txt('roomKind',cup?'杯赛 '+cup.leg+'/3':tour?'巡游':'好友房');
- show('roomTrip',tour||!!cup);show('roomSetup',tour&&isHost());
- txt('tripStatus',cup?cup.routes.map((id,i)=>(i===cup.leg-1?'▶ ':'')+routes[id]).join('  ·  '):tour?'自由巡游　/　'+flowName(r.traffic):'');
+ txt('roomKind',chase?'漂移追走':cup?'杯赛 '+cup.leg+'/3':tour?'巡游':'好友房');
+ show('roomTrip',tour||!!cup||chase);show('roomSetup',tour&&isHost());
+ txt('tripStatus',chase?'同向漂移加分　·　碰撞扣 65 分':cup?cup.routes.map((id,i)=>(i===cup.leg-1?'▶ ':'')+routes[id]).join('  ·  '):tour?'自由巡游　/　'+flowName(r.traffic):'');
  $('share').disabled=!!cup?.locked;
  desk.refresh();
  const waiting=r.phase==='wait';
@@ -281,6 +314,10 @@ function syncRoom(r){
 function rank(){
  return [...room.state.players].sort((a,b)=>{
   if(a.finish<0||b.finish<0)return (a.finish<0)-(b.finish<0);
+  if(tandem()){
+   if(room.state.phase==='result'&&!!a.finish!==!!b.finish)return Number(!!b.finish)-Number(!!a.finish);
+   return points(b)-points(a)||(a.finish||Infinity)-(b.finish||Infinity)||a.id-b.id;
+  }
   if(a.finish&&b.finish)return a.finish-b.finish;
   if(a.finish||b.finish)return b.finish-a.finish;
   const metres=p=>p.id===room.id?frame[0]:p.d[0];return metres(b)-metres(a)||a.id-b.id;
@@ -300,33 +337,73 @@ function renderRanks(){
    name.textContent=p.name;row.append(document.createElement('i'),name,b);return row;
   }));return
  }
- const list=rank(),sig=JSON.stringify(list.map(p=>[p.name,p.online,p.finish,Math.floor(p.id===room.id?frame[0]:p.d[0]),p.id,room.id]));
+ const list=rank(),chase=tandem(),partner=chase?self()?.score?.[4]:-1;
+ const sig=partner+';'+JSON.stringify(list.map(p=>[p.name,p.online,p.finish,chase?points(p):Math.floor(p.id===room.id?frame[0]:p.d[0]),p.id,room.id]));
  if(sig===lastStatus)return;lastStatus=sig;
  $('ranking').replaceChildren(...list.map((p,i)=>{
   let row=document.createElement('div');row.className='rank'+(p.id===room.id?' me':'');row.style.setProperty('--paint',colour[p.id]);
-  let b=document.createElement('b');b.textContent=!p.online?'离线':p.finish<0?'退赛':p.finish?stamp(p.finish/1000):Math.max(0,Math.floor(p.id===room.id?frame[0]:p.d[0]))+' m';
+  if(p.id===partner){row.classList.add('partner');row.title='正在同向漂移'}
+  let b=document.createElement('b');b.textContent=!p.online?'离线':p.finish<0?'退赛':chase?points(p)+' 分':p.finish?stamp(p.finish/1000):Math.max(0,Math.floor(p.id===room.id?frame[0]:p.d[0]))+' m';
   const driver=document.createElement('span');driver.textContent=p.name;
   row.append((i+1)+' ',document.createElement('i'),driver,b);return row;
  }));
 }
 function panel(id,title,content,buttons){
+ tuning.close(false);photo.close(false);
  const el=$('panel');el.dataset.kind=id;desk.collapse();desk.releaseAll();dialogType=id;held=0;wheel.reset();txt('panelTitle',title);txt('results',content);
  $('panelActions').replaceChildren(...buttons.map(([label,action],i)=>{
   const b=document.createElement('button');b.textContent=label;b.onclick=action;if(!i)b.className='primary';return b;
  }));
  if(!el.open)el.showModal();
 }
+// The first driver to finish may wait on this screen while others keep
+// scoring. Update the six rows in place without resetting scroll or focus.
+function tandemBoard(){
+ const results=$('results');
+ let table=results.querySelector('table');
+ if(!table){
+  table=document.createElement('table');table.className='tandemBoard';
+  table.setAttribute('aria-label','追走赛排名');
+  const heading=table.createTHead().insertRow();
+  for(const title of ['#','车手','漂移','同步','总分','用时']){
+   const label=document.createElement('th');label.scope='col';label.textContent=title;heading.append(label);
+  }
+  table.createTBody();
+  const note=document.createElement('div');note.className='scoreNote';
+  note.textContent='每次碰撞扣 65 分，同分按含罚时用时排名。';
+  results.replaceChildren(table,note);
+ }
+ const body=table.tBodies[0],list=rank();
+ while(body.rows.length>list.length)body.deleteRow(-1);
+ for(const [index,p] of list.entries()){
+  const row=body.rows[index]||body.insertRow();
+  row.classList.toggle('me',p.id===room.id);
+  row.style.setProperty('--paint',colour[p.id]);
+  const mark=p.finish<0?'退赛':p.finish?stamp(p.finish/1000):'行驶中';
+  const values=[String(index+1),p.name,(p.score?.[5]||0)+' m',(p.score?.[6]||0)+' m',p.finish<0?'—':points(p)+' 分',mark];
+  values.forEach((value,i)=>{
+   const cell=row.cells[i]||row.insertCell();
+   if(cell.textContent!==value)cell.textContent=value;
+  });
+  row.cells[1].title=p.name+(p.id===room.id?'（你）':'');
+ }
+}
 function finishRoom(){
  const r=room.state,cup=r.cup,over=r.phase==='result';
- const results=rank().map((p,i)=>(i+1)+'  '+p.name+'　'+(p.finish<0?'退赛':p.finish?stamp(p.finish/1000):'行驶中')).join('\n');
+ const chase=tandem();
+ const results=chase?'':rank().map((p,i)=>{
+  const run=p.finish<0?'退赛':p.finish?stamp(p.finish/1000):'行驶中';
+  return (i+1)+'  '+p.name+'　'+run;
+ }).join('\n');
  const btns=[];
  if(isHost()&&over)btns.push([cup?(cup.leg===3?'再开一届':'下一站'):'再来一局',()=>room.send({t:cup?'next':'reset'})]);
  if(isHost()&&!over)btns.push(['重置本站',askReset]);
  if(over&&frame[11]&&frame[147]>.18)btns.push(['回放',()=>film.open()]);
  btns.push(['离开房间',()=>home()]);
- const title=cup?(cup.leg===3&&over?'好友杯 · 最终成绩':'好友杯 · 第 '+cup.leg+' 站'):over?'比赛结束':self()?.finish<0?'已退赛':'已冲线';
- const extra=cup&&over?'\n\n'+cupTable(cup,stamp):'\n\n成绩已计入擦碰罚时。';
+ const title=chase?(over?'追走赛结果':self()?.finish<0?'已退赛':'追走赛 · 已冲线'):cup?(cup.leg===3&&over?'好友杯 · 最终成绩':'好友杯 · 第 '+cup.leg+' 站'):over?'比赛结束':self()?.finish<0?'已退赛':'已冲线';
+ const extra=chase?'':cup&&over?'\n\n'+cupTable(cup,stamp):'\n\n成绩已计入擦碰罚时。';
  panel('results',title,results+extra,btns);
+ if(chase)tandemBoard();
 }
 function askReset(){panel('confirm','结束这局比赛？','所有车手会一起回到准备区。',[['返回准备区',()=>room.send({t:'reset'})],['取消',()=>{if(self()?.finish)finishRoom();else clearPanel()}]])}
 function showPause(){
@@ -343,12 +420,12 @@ function pause(){
 function leave(){
  if(!isMulti()){home();return}
  const b=[[trip.tour?'继续巡游':'继续比赛',clearPanel],['离开房间',()=>home()]];
- if(room.state.cup&&!self()?.finish)b.splice(1,0,['本站退赛',()=>room.send({t:'retire'})]);
+ if((room.state.cup||tandem()&&mode===3)&&!self()?.finish)b.splice(1,0,[tandem()?'本场退赛':'本站退赛',()=>room.send({t:'retire'})]);
  if(isHost())b.push([trip.tour?'回准备区':'重置本站',askReset]);
  panel('leave',trip.tour?'离开巡游？':'离开比赛？',trip.tour?'其他车手可以继续驾驶。':'联机比赛仍在计时。离开后将让出座位。',b);
 }
 function cycleRain(){
- const n=(setup.rain+1)%4;
+ const n=(setup.rain+1)%rains.length;
  if(room){if(isHost())room.send({t:'rain',rain:n});else notice('天气由房主统一设置')}
  else{setup.rain=n;paint();notice('天气 · '+rains[setup.rain])}
 }
@@ -360,6 +437,7 @@ function cycleTime(){
 function cycleLights(){setup.lights=(setup.lights+1)%3;paint();notice('车灯 · '+lamps[setup.lights])}
 function switchQuality(){low=!low;fit();txt('quality',low?'流畅':'高清');if(mode)notice('画质 · '+$('quality').textContent)}
 function handle(c){
+ if(c==='KeyK'){if(canPhoto())photo.open();else notice('单人驾驶或车队巡游中可以摄影');return}
  if(c==='KeyI'){film.open();return}
  if(c==='KeyO'||trip.tour&&['KeyE','KeyX','KeyZ','KeyJ','KeyR'].includes(c)){desk.command(c);return}
  switch(c){
@@ -379,6 +457,7 @@ function handle(c){
 }
 const viewer=walk({
  active:()=>mode===5,close:()=>home(),drive:()=>{remember();setMode(1)},
+ loadCar:(car,progress)=>ensurePacks({...setup,car},false,progress),
  switchCar:car=>{setup.car=scene.car=car;remember();paint()},
  change:c=>{handle(c);remember()}
 });
@@ -390,10 +469,10 @@ click('testDrive',()=>{
  wanted=1;setMode(1);carryDamage=serial;
  notice(frame[107]?'前挡夹层白化 · 注意视野':'试驾中 · 已保留车损');
 });
-function openView(){if(!room&&!mode&&!wanted&&!$('guide').open)launch(5)}
+function openView(customize=false){if(!room&&!mode&&!wanted&&!$('guide').open)launch(5,false,0,false,customize===true)}
 click('inspect',openView);
 function driveKey(e){
- if(film.key(e)||$('nightDesk').open)return;
+ if(photo.key(e)||film.key(e)||$('nightDesk').open||tuning.key(e))return;
  if(mode===6){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)lab.key(e);return}
  if(mode===5){
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey)viewer.key(e);
@@ -404,10 +483,10 @@ function driveKey(e){
   if(e.code==='KeyC'){e.preventDefault();openLab();return}
   if(e.code==='KeyP'){e.preventDefault();openView();return}
   if(['KeyW','KeyK','KeyB'].includes(e.code)){e.preventDefault();launch(e.code==='KeyB'?4:1,e.code==='KeyK');return}
-  if(['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'].includes(e.code))$('vehicles').children[Number(e.code.slice(-1))-1].click();
+  if(/^Digit[1-9]$/.test(e.code))$('vehicles').children[Number(e.code.slice(-1))-1].click();
   if(['KeyL','KeyY','KeyN','KeyG','KeyM'].includes(e.code)){handle(e.code);return}
  }
- if(!mode||e.ctrlKey||e.metaKey||e.altKey||$('guide').open)return;
+ if(!mode||e.ctrlKey&&(!keys[e.code]||!tuning.controlHeld)||e.metaKey||e.altKey||$('guide').open)return;
  if($('panel').open){
   if(e.code==='KeyI'&&!e.repeat){e.preventDefault();film.open();return}
   if(e.code==='Backspace'&&!room){e.preventDefault();home()}
@@ -427,7 +506,7 @@ function driveKey(e){
   else if(e.code==='KeyR')setMode(1);
   return
  }
- if(keys[e.code]||['Tab','Escape','KeyV','KeyT','KeyR','KeyM','KeyG','KeyF','KeyN','KeyY','KeyL','KeyI','KeyO','KeyE','KeyX','KeyZ','KeyJ','Backspace'].includes(e.code)){
+ if(keys[e.code]||['Tab','Escape','KeyV','KeyT','KeyR','KeyM','KeyG','KeyF','KeyN','KeyY','KeyL','KeyI','KeyO','KeyE','KeyX','KeyZ','KeyJ','KeyK','Backspace'].includes(e.code)){
   e.preventDefault();if(e.repeat)return;
   unlock();if(keys[e.code])held|=keys[e.code];else handle(e.code);
  }
@@ -436,7 +515,7 @@ addEventListener('keydown',driveKey,true);
 addEventListener('keyup',e=>{held&=~(keys[e.code]||0)},true);
 addEventListener('blur',()=>{held=0;silence()});
 addEventListener('pagehide',e=>{held=0;if(!e.persisted)room?.close()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){held=0;silence();if(mode===1&&!dialogType&&!reviewing&&!film.active)pause()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){held=0;silence();if(mode===1&&!dialogType&&!reviewing&&!film.active&&!photo.active&&!tuning.opened)pause()}});
 $('panel').oncancel=e=>{e.preventDefault();if(dialogType==='pause')pause();else if(dialogType==='leave')clearPanel();else if(dialogType==='confirm'){if(self()?.finish)finishRoom();else clearPanel()}};
 for(let b of document.querySelectorAll('[data-key]')){
  const bit=keys[b.dataset.key],fingers=new Set();
@@ -486,7 +565,7 @@ click('damageNote',()=>{if(!room&&(mode===1||mode===4))pulse|=256});
 click('camera',()=>handle('Tab'));click('weather',cycleRain);click('raceRain',cycleRain);click('exit',leave);click('pause',pause);click('out',()=>home());
 click('quality',switchQuality);click('sound',()=>{unlock();muted=!muted;$('sound').classList.toggle('off',muted);if(muted)silence()});
 function guide(){ $('guide').showModal();$('guide').querySelector('.manual').scrollTop=0 }
-click('help',guide);window.addEventListener('keydown',e=>{if(e.key==='?'&&!mode&&!wanted&&!$('guide').open&&!$('nightDesk').open&&e.target.tagName!=='INPUT'){e.preventDefault();guide()}});click('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('浏览器暂不支持全屏')}});
+click('help',guide);window.addEventListener('keydown',e=>{if(e.key==='?'&&!mode&&!wanted&&!$('guide').open&&!$('nightDesk').open&&!tuning.opened&&e.target.tagName!=='INPUT'){e.preventDefault();guide()}});click('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('浏览器暂不支持全屏')}});
 if(!document.fullscreenEnabled)show('full',false);
 $('join').onsubmit=e=>{e.preventDefault();setupRoom(true)};
 initIdentity(name=>{
@@ -512,7 +591,15 @@ const film=recorder({
   else track.focus({preventScroll:true});
  },notice
 });
+const canAct=()=>!reviewing&&!dialogType&&!film.active&&frame[30]===serial&&!frame[11]&&!frame[13];
+const canPhoto=()=>canAct()&&!tuning.opened&&(mode===1||mode===3&&trip.tour);
+const canClean=()=>canAct()&&!tuning.opened&&(mode===1||mode===3||mode===4);
+const canTune=()=>canAct()&&!photo.active&&(mode===1||mode===3);
+function releaseControls(){
+ held=pulse=0;desk.collapse();desk.releaseAll();wheel.reset();
+}
 const desk=nightMenu({
+ canPhoto,canClean,canTune,
  live:()=>!!mode,room:()=>room,isHost,finished:()=>room?.state?.phase==='result'&&frame[11],
  create:(kind,stages)=>setupRoom(false,kind,stages),solo:(bend,tour)=>{
   if(mode){setMode(0);show('home',false)}
@@ -521,6 +608,22 @@ const desk=nightMenu({
  repair(){if(!room||room.repair()){pulse|=1024;notice('车辆已修复')}else notice('等待连接恢复后修车')},
  invite
 });
+const photo=photographer({
+ canOpen:canPhoto,canClean,data:()=>frame,notice,
+ before:releaseControls,after:()=>track.focus({preventScroll:true})
+});
+click('openPhoto',()=>photo.open());
+click('hideHud',()=>{desk.collapse();photo.clean()});
+const tuning=workshop({
+ touch,notice,canTune,online:()=>!!room,preview:()=>openView(true),
+ before(){releaseControls();if(mode===1)pulse|=8},
+ after(){
+  if(mode===1)pulse^=8;
+  track.focus({preventScroll:true});
+ }
+});
+wheel.onReset(tuning.release);
+if(!location.hash&&new URLSearchParams(location.search).get('play')==='tune')tuning.open(false);
 if(/^#[A-HJ-NP-Z2-9]{6}$/i.test(location.hash)){
  $('code').value=location.hash.slice(1).toUpperCase();joinForm(true);status('好友邀请你加入房间，点「加入房间」即可。');$('code').blur()
 }
@@ -612,7 +715,15 @@ function hud(a,now){
   renderRanks();
   placeLabels(a);
  }
- txt('speed',pad(Math.round(Math.abs(a[3])*3.6),3));txt('gear',a[18]===-1?'R':!a[18]?'N':[1,3].includes(a[55])?'D':a[18]);
+ tuning.hud(a,now);
+ txt('speed',pad(Math.round(Math.abs(a[3])*3.6),3));
+ txt('gear',a[18]===-1?'R':a[176]&1?'M'+(a[196]||a[18]||1):!a[18]?'N':[1,3].includes(a[55])?'D':String(a[18]));
+ const changing=a[61]===4;
+ show('weatherNow',changing);
+ if(changing){
+  const weather=a[56]===15?'室内':a[23]>1.18?'暴雨':a[23]>.55?'中雨':a[23]>.04?'小雨':a[190]>.35?'多云':'晴';
+  txt('weatherNow',weather+(a[192]>.04?'　路面湿度 '+Math.min(100,Math.round(a[192]*100))+'%':'　干地'));
+ }
  const echo=mode===1&&challenge&&a[32]>0;
  show('pace',echo);show('pacePoint',echo);
  const rival=a[32]===2?'个人影子':'配速车';
@@ -622,11 +733,17 @@ function hud(a,now){
   $('pace').classList.toggle('behind',a[33]>.01);
   $('pacePoint').style.left=Math.min(100,Math.max(0,a[34]/30))+'%';
  }
- const slide=a[53]>.15||a[54]>.15;
+ const chase=tandem(),score=chase&&self()?.score;
+ const slide=chase?!!score?.[2]:a[53]>.15||a[54]>.15;
  show('slip',slide);
  if(slide){
-  txt('tread',a[54]>.15?'手刹':'漂移');txt('angle',Math.round(a[52])+'°');txt('run',a[53].toFixed(1)+' M');
-  $('slip').querySelector('i').style.width=Math.min(100,a[52]*100/35)+'%';
+  if(chase){
+   txt('tread',score[3]?'同步 '+score[3]+'%':'追走');
+   txt('angle',Math.abs(score[2])+'°');txt('run',score[7]+' M');
+  }else{
+   txt('tread',a[54]>.15?'手刹':'漂移');txt('angle',Math.round(a[52])+'°');txt('run',a[53].toFixed(1)+' M');
+  }
+  $('slip').querySelector('i').style.width=Math.min(100,Math.abs(chase?score[2]:a[52])*100/35)+'%';
  }
  show('turnCoach',!!trip.bend);
  if(trip.bend){
@@ -634,7 +751,7 @@ function hud(a,now){
   txt('turnCoach',a[0]<trip.bend?bend+'　'+Math.ceil(trip.bend-a[0])+' m　/　'+(trip.bend===405?'短打向左':'收油，保持右转'):'入弯 '+Math.round(a[157])+' km/h　/　侧滑峰值 '+Math.round(a[158])+'°');
  }
  txt('distance',trip.tour?'巡游　'+(a[151]/1000).toFixed(2)+' KM':trip.bend?Math.round(a[0])+'  /  '+(trip.bend+89)+' M':(Math.max(0,Math.min(a[0],3000))/1000).toFixed(2)+'   /   3.00 KM');
- txt('time',stamp(multi?(self()?.finish?self().finish/1000:(room.now()-raceStarted)/1000):a[16]));
+ txt('time',chase?points(self())+' 分':stamp(multi?(self()?.finish?self().finish/1000:(room.now()-raceStarted)/1000):a[16]));
  $('meters').style.width=Math.min(100,Math.max(0,a[0]/30))+'%';$('rpm').style.width=(a[17]*100)+'%';
  txt('fps',showFps?Math.round(a[19])+' FPS'+(multi?'  '+Math.round(room.rtt)+' ms':''):'');
  const brief=a[86]>.5&&a[95]>.5;
@@ -644,7 +761,7 @@ function hud(a,now){
   txt('impactLabel',damageLabel(a)+(multi?'':touch?'　查看':'　P 查看'));
   txt('impactDetail',damageSummary(a));
  }else if(!a[86]&&impactPart>=0){lastPanels.fill(0);impactPart=-1}
- txt('hint',a[160]?'路线尽头 · 已掉头':a[22]>0?(trip.tour||trip.bend?'发生擦碰':'擦碰　+2 秒'):!trip.tour&&a[50]?'逆向行驶，请掉头':a[9]?(touch?'倒车 · 轻点油门前进':'倒车　·　按 W 前进'):Math.abs(a[1])>a[59]?(Math.abs(a[3])<.4?(touch?'按住刹车倒车脱困':'按住 S 倒车脱困'):'驶入路肩'):mode===4?(touch?'赛道演示 · 点油门接管':'赛道演示　 /　 R 亲自驾驶'):mode===1&&!a[12]&&!a[11]?(touch?'转动方向盘 · 按油门起步':'按 W 或 ↑ 起步'):'');
+ txt('hint',a[160]?'路线尽头 · 已掉头':a[22]>0?(chase?'擦碰　−65 分':trip.tour||trip.bend?'发生擦碰':'擦碰　+2 秒'):!trip.tour&&a[50]?'逆向行驶，请掉头':a[9]?(touch?'倒车 · 轻点油门前进':'倒车　·　按 W 前进'):Math.abs(a[1])>a[59]?(Math.abs(a[3])<.4?(touch?'按住刹车倒车脱困':'按住 S 倒车脱困'):'驶入路肩'):mode===4?(touch?'赛道演示 · 点油门接管':'赛道演示　 /　 R 亲自驾驶'):mode===1&&!a[12]&&!a[11]?(touch?'转动方向盘 · 按油门起步':'按 W 或 ↑ 起步'):'');
  if(!multi&&a[11]&&!dialogType){
   if(a[159]){
    panel('end','弯道复盘 · '+(trip.bend===405?'左弯':'右弯'),coaching(a),[
@@ -668,10 +785,12 @@ window.rainDrive={
   a.fill(0);if(mode===2&&room&&room.now()>=raceStarted)mode=3;
   a[0]=serial;a[1]=mode;a[2]=room?.id??0;a[3]=held&63;a[4]=pulse;a[5]=setup.rain;a[6]=low?1:0;pulse=0;
   a[176]=+trip.tour;a[177]=room?.state?.traffic??trip.traffic;
-  if(isMulti()&&trip.tour){
+  if(isMulti()){
    a[178]=Math.max(0,(room.now()-raceStarted)/1000);
-   for(let i=0;i<6;i++)a[179+i]=room.signal(i);
+   if(trip.tour)for(let i=0;i<6;i++)a[179+i]=room.signal(i);
   }
+  const finish=isMulti()?self()?.style||0:finishFor(scene.car);
+  tuning.read(a,finish,(mode===1||mode===3)&&!film.active&&!reviewing&&!photo.active&&!dialogType&&!tuning.opened);
   // Local input only. Slot 193 defaults to zero for earlier V16 pages.
   a[193]=(held&1)?Math.max(pedalLift,(held&192) ? .5 : 0):0;
   a[185]=trip.signal;a[186]=trip.aid;a[187]=trip.bend;
@@ -680,13 +799,14 @@ window.rainDrive={
   a[126]=Number(mode===1&&challenge);a[125]=Number(carryDamage===serial);a[124]=Number(touch);a[12]=scene.car;a[13]=scene.course;a[14]=setup.night;a[15]=setup.lights;
   if(film.active)return;
   if(mode===6||reviewing)lab.read(a);else if(mode===5)viewer.read(a);else if(isMulti())room.sample(a);
+  photo.read(a);
  },
  write(a){
   frame.set(a);if(a[30]!==serial||!mode||mode===5)return;
   if(mode===6){mix(a,muted||document.hidden||!!a[74]);if(a[88])lab.paint(a);return}
   if(film.active){
    if(mode===3&&room?.current&&trip.tour)room.drive(round,a,setup.lights,0,true);
-   film.frame(a,performance.now());return;
+   film.frame(a,performance.now());if(a[149])mix(a,muted||a[150]<=0||document.hidden);return;
   }
   if(a[149])return;
   showReview(a[93]>.5);
@@ -699,6 +819,7 @@ window.rainDrive={
   if(mode===3&&room?.current&&!self()?.finish&&now>=sendAt){
    sendAt=Math.max(now+29,sendAt+50);room.drive(round,a,setup.lights,trip.signal);
   }
+  if(photo.frame(a,now)){mix(a,muted||mode===1||document.hidden);return}
   if(now>=paintAt){paintAt=now+32;hud(a,now)}
   mix(a,muted||!!a[13]||!!a[11]||document.hidden);
  }

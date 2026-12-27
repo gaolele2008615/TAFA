@@ -1,0 +1,149 @@
+/* The original canvas stays mounted, so opening the studio does not
+   disconnect a crew, resize the road or throw away the current run. */
+body.photographing :is(#hud,#tools,#turnPhone){display:none!important}
+body.noDials :is(#hud,#tools,#turnPhone){opacity:0!important}
+body.noDials #tools,body.noDials #tools *,body.noDials #hud>:not(#touch),body.noDials #hud>:not(#touch) *{pointer-events:none!important}
+#photoStudio{
+ --photoBar:#091722e8;--photoLine:1px solid #bddaf32e;--photoEdge:clamp(16px,2.5vw,39px);
+ position:fixed;inset:0;z-index:12;touch-action:none;overflow:hidden;pointer-events:none;color:#f2f8f8;
+ font:600 14px/1.25 Meter,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums
+}
+#photoStudio button{height:42px;padding-inline:15px;background:#142938e8;border:var(--photoLine);transition:transform .15s;touch-action:none;-webkit-touch-callout:none}
+#photoStudio button:hover{background:#31505f}
+#photoStudio button[aria-pressed=true],#photoStudio button[aria-expanded=true]{background:#ecf6f6;color:#0b202c;box-shadow:inset 0 -3px var(--gold)}
+#photoStudio :is(button:focus-visible,a:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+#photoStudio a{color:var(--gold);text-underline-offset:3px;white-space:nowrap;touch-action:manipulation}
+#photoField,#photoGrid,#photoReview{position:absolute;inset:0}
+#photoField{outline:none;cursor:grab;touch-action:none;pointer-events:auto}
+#photoField:active{cursor:grabbing}
+#photoStudio.noUi>:not(#photoField){display:none!important}
+#photoStudio.noUi #photoField{cursor:none}
+#photoGrid{
+ background-image:linear-gradient(90deg,#f5ffff70 1px,transparent 1px),linear-gradient(#f5ffff70 1px,transparent 1px);
+ background-size:calc(100% / 3) calc(100% / 3);background-position:-1px -1px;opacity:.82
+}
+#photoGrid:after,#photoGrid:before{content:"";position:absolute;top:50%;left:50%;width:18px;height:1px;background:#fff9;transform:translate(-50%,-50%)}
+#photoGrid:after{transform:translate(-50%,-50%) rotate(90deg)}
+.photoTop,.photoDock{position:absolute;left:max(var(--photoEdge),var(--sl,0px));right:max(var(--photoEdge),var(--sr,0px))}
+.photoTop,.photoTitle,.photoTools,.photoStatus,.photoRow,.photoLenses,#photoMove,.photoLift,#photoPrint,#photoReview>div{display:flex;align-items:center}
+.photoTop{top:calc(22px + var(--st,0px));justify-content:space-between;gap:5px}
+.photoTitle{gap:14px;padding:0 19px;height:48px;background:var(--photoBar);border-left:3px solid var(--gold);border-radius:2px;white-space:nowrap}
+.photoTitle i{width:16px;height:16px;border:2px solid var(--gold);border-radius:100%;box-shadow:0 0 0 3px #ffcb4933}
+.photoTitle small{font-size:13px;color:#c1d2dc;padding-left:14px;border-left:var(--photoLine)}
+.photoTitle strong{font-size:17px;font-weight:700}
+.photoTools,.photoRow,.photoLenses{gap:5px}
+.photoTools,#photoPanel,#photoMove,#photoShutter,#photoPrint,#photoReview{pointer-events:auto}
+#photoStudio #photoClose{background:var(--photoBar);color:#ffdaa0;margin-left:8px}
+.photoDock{bottom:calc(24px + var(--sb,0px));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+#photoPanel{position:static;background:var(--photoBar);padding:12px 13px 13px;border-top:2px solid var(--gold);border-radius:3px;grid-column:2;box-shadow:0 5px 18px #07142033}
+.photoStatus{color:#e7f4fa;justify-content:space-between;padding-bottom:10px;gap:20px;white-space:nowrap}
+#photoGlass{font-size:15px;color:#ffd879}
+#photoHint{font-size:13px;color:#c1d5de}
+#photoStudio .photoRow button{flex:1;min-width:66px}
+#photoStudio .photoLenses{flex:4;padding-right:11px;border-right:var(--photoLine);margin-right:6px}
+#photoStudio #photoOrbit{min-width:71px}
+#photoStudio #photoShutter{grid-column:3;position:relative;justify-self:end;border-radius:50%;padding:4px;width:80px;height:80px;border:2px solid #fff;background:#08172594;box-shadow:0 1px 18px #02101d60}
+#photoShutter i{display:block;background:#fff;border-radius:50%;width:100%;height:100%;transition:background .19s}
+#photoShutter span{position:absolute;color:#102030;font-size:15px;letter-spacing:1px}
+#photoShutter:hover i,#photoShutter:active i{background:var(--gold)}
+#photoStudio #photoShutter:active{transform:scale(.94)}
+#photoSettings{
+ position:absolute;right:0;bottom:calc(100% + 10px);padding:6px 9px;border:var(--photoLine);background:var(--photoBar);
+ border-radius:4px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;z-index:2
+}
+.photoDial{display:grid;grid-template-columns:48px 38px 62px 38px;align-items:center;grid-column:1;justify-items:center}
+.photoDial>span{justify-self:start;color:#c4d6e2;padding-left:3px}
+#photoStudio .photoDial button{width:36px;height:35px;padding:0;font-size:21px}
+#photoStudio #photoReset{height:100%;grid-column:2;grid-row:1/4;align-self:stretch;padding:0 9px}
+#photoMove{grid-column:1;justify-self:start;display:none;gap:12px}
+#photoStudio.photoTouch #photoMove{display:flex}
+#photoStick{width:98px;height:98px;border-radius:50%;display:grid;place-items:center;border:1px solid #d6f4ff8c;background:#081725ae;touch-action:none}
+#photoStick:before,#photoStick:after{content:"";width:74%;height:1px;background:#c3e1ec3d;grid-area:1/1}
+#photoStick:after{transform:rotate(90deg)}
+#photoStick span{grid-area:1/1;z-index:1;width:38%;height:38%;background:#e1f2f7;border:3px solid #2f4659;border-radius:50%;box-shadow:0 0 0 2px #d6f4ff40}
+.photoLift{flex-direction:column;gap:6px}
+#photoStudio .photoLift button{width:44px;height:44px;padding:0}
+#photoStudio .photoLift button:active{background:var(--gold);color:#15252e}
+#photoPrint,#photoAlert{
+ position:absolute;top:calc(84px + var(--st,0px));border:var(--photoLine);background:var(--photoBar);
+ border-radius:4px;box-shadow:0 8px 28px #0002;font-size:14px
+}
+#photoPrint{left:max(var(--sl,0px),var(--photoEdge));gap:13px;padding:7px}
+#photoPrint>div{display:grid;gap:7px}
+#photoSize{font-size:13px;color:#c9dce5;white-space:nowrap}
+#photoStudio #photoZoom{padding:0;height:61px;border:1px solid #9bc8d36b;overflow:hidden;cursor:zoom-in}
+#photoProof{height:100%;width:102px;object-fit:cover}
+#photoStudio #photoDismiss{font-size:22px;width:36px;padding:0;background:none;border:none}
+#photoReview{background:#050b12ee;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;gap:10px;z-index:3;padding:calc(15px + var(--st,0px)) max(12px,var(--sr,0px)) calc(15px + var(--sb,0px)) max(12px,var(--sl,0px))}
+#photoReview>div{gap:16px}
+#photoReview span{font-size:13px;color:#b6cace}
+#photoLarge{max-width:100%;max-height:100%;object-fit:contain;align-self:center;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto;touch-action:auto}
+#photoAlert{left:50%;transform:translateX(-50%);padding:9px 15px;color:#ffe2a0}
+@media(max-height:540px),(max-width:940px){
+ #photoStudio{--photoEdge:14px;font-size:13px}
+ .photoTop{top:calc(10px + var(--st,0px))}
+ .photoTitle{gap:9px;height:38px;padding:0 13px}
+ .photoTitle i{width:12px;height:12px}
+ .photoTitle strong{font-size:15px}
+ .photoTitle small{padding-left:9px;font-size:12px}
+ #photoStudio button{padding-inline:10px;height:37px}
+ .photoDock{bottom:calc(13px + var(--sb,0px));gap:10px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+ #photoStudio.photoTouch .photoDock{grid-template-columns:minmax(124px,1fr) auto minmax(67px,1fr)}
+ #photoPanel{padding:7px 8px 8px}
+ #photoGlass{font-size:13px}
+ #photoHint{font-size:11px}
+ .photoStatus{gap:7px;padding-bottom:6px}
+ #photoStudio .photoRow button,#photoStudio #photoOrbit{min-width:47px;padding-inline:7px}
+ #photoStudio .photoLenses{padding-right:6px;margin-right:1px}
+ #photoStudio #photoShutter{width:64px;height:64px}
+ #photoShutter span{font-size:13px}
+ #photoMove{gap:7px}
+ #photoStick{width:80px;height:80px}
+ #photoStudio .photoLift button{width:37px;height:37px}
+ #photoPrint,#photoAlert{top:calc(55px + var(--st,0px));gap:9px;padding:5px;font-size:13px}
+ #photoStudio #photoZoom{height:47px}
+ #photoProof{width:83px}
+ #photoSize{font-size:12px}
+ #photoSettings{bottom:calc(100% + 5px);padding:4px;gap:2px 6px}
+ #photoStudio .photoDial button{height:33px}
+}
+@media(max-width:650px){
+ #photoStudio{--photoEdge:9px;font-size:12px}
+ .photoTop,.photoTools,.photoRow,.photoLenses{gap:3px}
+ #photoStudio .photoRow button,#photoStudio #photoOrbit{min-width:37px;padding-inline:5px}
+ #photoStudio #photoClose{margin-left:2px}
+ #photoStudio.photoTouch .photoDock{grid-template-columns:minmax(105px,1fr) auto minmax(54px,1fr);gap:5px}
+ #photoStudio #photoShutter{width:54px;height:54px}
+ #photoMove{gap:4px}
+ #photoStick{width:68px;height:68px}
+ #photoStudio .photoLift button{width:33px;height:33px}
+ .photoLift{gap:3px}
+ .photoTitle small,#photoHint{display:none}
+ #photoGlass{font-size:12px}
+ #photoPanel{padding:5px}
+ #photoStudio .photoLenses{padding-right:3px;margin-right:0}
+ #photoStudio .photoRow button{height:34px}
+ #photoStudio #photoSettings{right:0}
+}
+@media(max-height:310px),(max-width:480px){
+ .photoTitle i,.photoTitle small{display:none}
+ #photoStudio .photoTitle{padding-inline:7px}
+ #photoStudio button{padding-inline:6px}
+ #photoStudio.photoTouch .photoDock{grid-template-columns:84px auto 45px}
+ #photoStudio #photoStick{width:50px;height:50px}
+ #photoStudio .photoLift button{width:29px;height:29px}
+ #photoStudio #photoShutter{width:45px;height:45px}
+ #photoStudio .photoRow button,#photoStudio #photoOrbit{min-width:30px;padding-inline:3px}
+}
+@media(max-width:425px){
+ #photoStudio .photoRow{display:grid;grid-template-columns:1fr 1fr}
+ #photoStudio .photoLenses{grid-column:1/3;border:0;padding:0}
+ #photoStudio .photoStatus{display:none}
+ #photoStudio .photoTop{align-items:start}
+ #photoStudio .photoTitle{display:none}
+ #photoStudio .photoTools{flex:1}
+ #photoStudio #photoClose{margin-left:auto}
+ #photoStudio #photoSettings{right:0}
+ #photoStudio #photoReset{padding-inline:4px}
+}
+@media(prefers-reduced-motion:reduce){#photoShutter i{transition:none}}

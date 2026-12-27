@@ -27,7 +27,7 @@ export function warmGarage(enable,report=()=>{}){
   if(document.hidden||!allowed()){warming=false;return}
   try{
    const {streams,release}=await manifest();
-   if(release!==16||!streams||started||!warming||token!==wave)return;
+   if(release!==17||!streams||started||!warming||token!==wave)return;
    // Discard decoded copies on a long unattended visit. Immutable HTTP
    // cache entries can still be used later without holding the JS buffers.
    expiry=setTimeout(()=>{if(!started){early.clear();warming=false}},45000);
@@ -167,8 +167,8 @@ export function installStreaming(paths,streams,notify,width=3,packs=[],scene,ful
   }
  }
  // Independent car and panorama packs are indexed by the C# resource
- // reader. Only the showroom loads all six models. Rooms request their
- // current mask. Single-player loads just one family. City day/night
+ // reader. Showroom and solo sessions load each car on demand. Rooms
+ // request the current fleet mask. Day and night panoramas
  // are paired to keep a mid-race lighting change instantaneous.
  const payload=window.rainPacks=new Array(packs.length),tasks=new Map();
  function required(setup,everyCar){
@@ -183,17 +183,22 @@ export function installStreaming(paths,streams,notify,width=3,packs=[],scene,ful
   }
   // The animated driver and roadside props are shared. The dashboard,
   // wheel and trims only change when the player changes family.
-  function car(id){add(id);add([22,23,24,23,24,24][id])}
+  function car(id){add(id<6?id:27+id-6);add(id===0?22:id===1||id===3?23:24)}
   car(setup.car);add(21);
   if(packs.length>=27&&(setup.course===0||setup.course===8))add(setup.course===8?25:26);
-  if(setup.course===1){add(7);add(8)}
-  else if(setup.course!==10)add(({2:9,3:10,9:11})[setup.course]??6);
+  // Three procedural skies have no panorama reads. Keep each daytime
+  // and night river pair hot for instantaneous switching in a room.
+  const banded=packs.length>=32;
+  if(setup.course===12&&banded){add(30);add(31)}
+  else if(setup.course===1||setup.course===12){add(7);add(8)}
+  else if(setup.course!==10&&setup.course<14&&!(banded&&[5,6,8].includes(setup.course)))
+   add(({2:9,3:10,9:11,13:9})[setup.course]??6);
   // Only layers that can produce a non-empty batch in RoutesBuild.
   // Order matches Rainline.PlantNames. Empty entries are intentional.
-  const foliage=[[0,1,2,3,4,5,6,7,8],[0,3],[0,1,2,3,7],[0,1,2,3,7,8],[0,1,2],[],[],[3],[],[1],[0]];
+  const foliage=[[0,1,2,3,4,5,6,7,8],[0,3],[0,1,2,3,7],[0,1,2,3,7,8],[0,1,2],[],[],[3],[],[1],[0],[0,1],[],[1],[],[]];
   for(const id of foliage[setup.course])add(12+id);
-  const mask=everyCar===true?63:everyCar|0;
-  if(mask)for(let id=0;id<6;id++)if(mask&(1<<id))car(id);
+  const mask=everyCar===true?511:everyCar|0;
+  if(mask)for(let id=0;id<9;id++)if(mask&(1<<id))car(id);
   return Array.from(need);
  }
  const length=ids=>ids.reduce((sum,id)=>sum+packs[id].parts.reduce((n,p)=>n+p[2],0),0);

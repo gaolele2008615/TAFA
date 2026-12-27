@@ -2,27 +2,31 @@
 <html lang="zh-CN">
 <head><base href="/rain/">
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>雨径 RAINLINE 16 · 自由之夜</title>
+<title>雨径 RAINLINE 17 · 雨夜追逐</title>
 <style>body{margin:0;background:#07141d;color:#f7f9fc}#track{position:fixed;inset:0;z-index:0}#lobby{isolation:isolate}#bootIssue[hidden]{display:none}</style>
 <meta name="theme-color" content="#101718"><meta name="robots" content="noindex">
 <link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="preload" href="sprint.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" data-rain-layout href="rain.css?v=16">
-<link rel="stylesheet" data-rain-layout href="phone.css?v=16">
-<link rel="stylesheet" data-rain-layout href="identity.css?v=16">
-<link rel="stylesheet" data-rain-layout href="night.css?v=16">
-<link rel="modulepreload" href="night.js?v=16">
-<link rel="modulepreload" href="camera.js?v=16">
-<link rel="modulepreload" href="rain.js?v=16">
-<link rel="modulepreload" href="landscape.js?v=16">
-<link rel="modulepreload" href="garage.js?v=16">
-<link rel="modulepreload" href="identity.js?v=16">
-<link rel="modulepreload" href="wheel.js?v=16">
-<link rel="modulepreload" href="lab.js?v=16">
-<link rel="modulepreload" href="walk.js?v=16">
-<link rel="modulepreload" href="gesture.js?v=16">
-<link rel="modulepreload" href="room.js?v=16">
-<link rel="modulepreload" href="stream.js?v=16">
-<link rel="modulepreload" href="motor.js?v=16">
+<link rel="stylesheet" data-rain-layout href="rain.css?v=17">
+<link rel="stylesheet" data-rain-layout href="phone.css?v=17">
+<link rel="stylesheet" data-rain-layout href="identity.css?v=17">
+<link rel="stylesheet" data-rain-layout href="night.css?v=17">
+<link rel="stylesheet" data-rain-layout href="tune.css?v=17">
+<link rel="stylesheet" data-rain-layout href="photo.css?v=17">
+<link rel="modulepreload" href="tune.js?v=17">
+<link rel="modulepreload" href="photo.js?v=17">
+<link rel="modulepreload" href="night.js?v=17">
+<link rel="modulepreload" href="camera.js?v=17">
+<link rel="modulepreload" href="rain.js?v=17">
+<link rel="modulepreload" href="landscape.js?v=17">
+<link rel="modulepreload" href="garage.js?v=17">
+<link rel="modulepreload" href="identity.js?v=17">
+<link rel="modulepreload" href="wheel.js?v=17">
+<link rel="modulepreload" href="lab.js?v=17">
+<link rel="modulepreload" href="walk.js?v=17">
+<link rel="modulepreload" href="gesture.js?v=17">
+<link rel="modulepreload" href="room.js?v=17">
+<link rel="modulepreload" href="stream.js?v=17">
+<link rel="modulepreload" href="motor.js?v=17">
 <script>
 // Let the small build index travel alongside the interface. Do not
 // request game data for visitors just looking at the garage.
@@ -53,7 +57,7 @@ html.rotated #panel[open]{overflow:auto}
 <div id="turnPhone" aria-hidden="true"><b>↶</b>　向左横握手机</div>
 <canvas id="track" tabindex="-1" width="1280" height="720" aria-label="雨径赛车"></canvas>
 <section id="lobby">
-<header><div class="brand"><i></i>RAINLINE</div><span id="season">V16　 /　 自由之夜</span></header>
+<header><div class="brand"><i></i>RAINLINE</div><span id="season">V17　 /　 雨夜追逐</span></header>
 <main>
 <div id="home">
  <div id="vehicles" class="choices" role="group" aria-label="选择车辆"></div>
@@ -76,6 +80,7 @@ html.rotated #panel[open]{overflow:auto}
  </div>
  <div id="friendActions">
   <button id="create" aria-label="创建好友房" aria-describedby="friendSeats">好友竞赛 <span id="friendSeats">2–6 人</span></button>
+  <button id="tandem" title="2–6 人联机漂移追走赛">漂移追走</button>
   <button id="cup" title="创建三站好友锦标赛">锦标赛</button>
   <button id="showJoin">加入房间</button>
  </div>
@@ -102,13 +107,16 @@ html.rotated #panel[open]{overflow:auto}
  <div class="routeLabel"><b>选择路线</b><strong id="routeName" aria-live="polite"></strong><span class="km">3.00 KM</span><span id="condition"></span><span class="shifts"><button id="previousRoute" type="button" aria-label="上一条路线">‹</button><button id="nextRoute" type="button" aria-label="下一条路线">›</button></span></div>
  <div id="places" role="group" aria-label="选择路线"></div>
 </section>
-<footer><span>W　油门　　 S　刹车 / 长按倒车　　 A D　转向　　 空格　手刹漂移　　 Tab　视角　　 L　车灯</span><span>V16　 /　 1–6 人</span></footer>
+<footer><span>W　油门　　 S　刹车 / 长按倒车　　 A D　转向　　 空格　手刹漂移　　 Tab　视角　　 L　车灯</span><span>V17　 /　 1–6 人</span></footer>
 </section>
 <section id="inspection" hidden>
  <div class="upper">
   <div id="changeModel"><button id="prevCar" aria-label="上一辆车">‹</button><strong id="currentCar"></strong><button id="nextCar" aria-label="下一辆车">›</button></div>
-  <div id="states"><button id="bay" title="J 切换看车地点"></button><button id="foil"></button><button id="showLight"></button><button id="showRain"></button><button id="showDay"></button></div>
+  <div id="states"><button id="tuneShow" aria-expanded="false" aria-controls="finishDock">改装</button><button id="bay" title="J 切换看车地点"></button><button id="foil"></button><button id="showLight"></button><button id="showRain"></button><button id="showDay"></button></div>
   <div id="endView"><button id="closeView">返回车库</button><button class="primary" id="driveNow">驾驶 ›</button></div>
+ </div>
+ <div id="finishDock" hidden>
+  <div id="finishMount"></div><button id="finishDone" class="primary">完成</button>
  </div>
  <div class="lower"><span>拖动旋转 · 滚轮缩放</span><div id="angles" role="group" aria-label="观察角度"></div><span>空格　手刹灯效　/　H　隐藏</span></div>
 </section>
@@ -125,6 +133,7 @@ html.rotated #panel[open]{overflow:auto}
  </div>
 </section>
 <nav id="tools">
+<button id="tune" title="车辆改装、手动挡与驾驶辅助" aria-haspopup="dialog"><i></i>调校</button>
 <button id="training" title="弯道练习、漂移辅助与预加载">练弯 · 设置</button>
 <button id="testCar" title="碰撞试验（C）">试撞</button>
 <button id="inspect" title="全屏看车（P）">看车</button>
@@ -146,8 +155,11 @@ html.rotated #panel[open]{overflow:auto}
 <div id="tags"></div><div id="tourHint" hidden></div>
 <div id="count" hidden></div>
 <div id="hint"></div><div id="toast" role="status"></div>
-<div id="split"><div id="pace" hidden><span id="paceCar"></span><strong id="paceGap"></strong></div><b id="time">00:00.00</b><div id="distance">0 / 3000 M</div><div class="bar"><span id="meters"></span><i id="pacePoint" hidden></i></div></div>
-<div id="speedo"><div><b id="gear">N</b><strong id="speed">000</strong><small>KM/H</small></div><div class="bar"><span id="rpm"></span></div></div>
+<div id="split"><div id="weatherNow" hidden></div><div id="pace" hidden><span id="paceCar"></span><strong id="paceGap"></strong></div><b id="time">00:00.00</b><div id="distance">0 / 3000 M</div><div class="bar"><span id="meters"></span><i id="pacePoint" hidden></i></div></div>
+<div id="speedo"><div><b id="gear">N</b><strong id="speed">000</strong><small>KM/H</small></div><div class="bar"><span id="rpm"></span></div>
+ <div id="rubber" title="前后轮胎温与磨损率"><span id="frontTyre"></span><span id="rearTyre"></span></div>
+ <div id="drivingCue" hidden></div>
+</div>
 <div id="live"><button id="exit">离开</button><button id="camera">视角</button><button id="pause">暂停</button><button id="raceRain">中雨</button><button id="raceTime">白天</button><button id="light">关灯</button><button id="journey" aria-expanded="false" aria-controls="driveTray">更多</button><span id="fps"></span></div>
 <div id="driveTray" hidden>
  <div class="tripKeys">
@@ -156,7 +168,9 @@ html.rotated #panel[open]{overflow:auto}
   <button id="flowLive">车流</button><button id="chooseRoute">换图</button>
   <button id="copyRoom">邀请</button>
  </div>
- <button id="driftLive">漂移辅助</button><button id="openFilm">回放</button>
+ <button id="driftLive">漂移辅助</button><button id="tuneLive" aria-haspopup="dialog">驾驶设置</button>
+ <button id="openFilm">回放</button><button id="openPhoto" title="自由摄影（K）">摄影</button>
+ <button id="hideHud" title="隐藏界面（U）">净屏</button>
 </div>
 <div id="turnCoach" hidden></div><div id="hazardLight" hidden>双闪</div>
 <div id="touch">
@@ -192,6 +206,9 @@ html.rotated #panel[open]{overflow:auto}
   </svg>
   <output aria-hidden="true"></output>
  </section>
+ <div id="paddles" hidden>
+  <button id="gearDown" aria-label="降挡">−</button><button id="clutch" aria-label="按住离合器">离合</button><button id="gearUp" aria-label="升挡">+</button>
+ </div>
  <div id="pedals"><button data-key="KeyS">刹车</button><button data-key="Space">手刹</button><button data-key="KeyW">油门</button></div>
 </div>
 </section>
@@ -207,10 +224,52 @@ html.rotated #panel[open]{overflow:auto}
   <div class="filmTail"><span id="filmNote" role="status"></span><a id="filmDownload" hidden>下载视频</a></div>
  </div>
 </section>
+<dialog id="workshop" aria-labelledby="tuneTitle">
+ <div class="deskTop">
+  <div><small id="tuneModel"></small><h2 id="tuneTitle">车辆调校</h2></div>
+  <button id="tuneClose" aria-label="关闭调校">×</button>
+ </div>
+ <div id="tuneNav" class="choices" role="group" aria-label="选择调校项目">
+  <button id="showStyle" aria-controls="stylePage">外观改装</button><button id="showHandling" aria-controls="handlingPage">驾驶设置</button>
+ </div>
+ <div id="tuneBody">
+  <section id="stylePage">
+   <div id="finishOptions">
+    <div class="finishSection"><strong>车漆 <span id="paintValue"></span></strong><div id="paintChoices" class="palette" role="group" aria-label="车漆颜色"></div></div>
+    <div class="finishSection"><strong>轮毂 <span id="rimValue"></span></strong><div id="rimChoices" class="palette" role="group" aria-label="轮毂颜色"></div></div>
+    <div class="finishSection"><strong>悬挂高度</strong><div id="rideChoices" class="choices" role="group" aria-label="悬挂高度"></div></div>
+   </div>
+   <p class="tuneNote">改装按车型保存。点「实车预览」可旋转车身、切换颜色，队友在房间里也能看到你的改装。</p>
+  </section>
+  <section id="handlingPage" hidden>
+   <div id="shiftRow" class="choices" role="group" aria-label="变速箱">
+    <button id="gearAuto">自动挡</button><button id="gearManual">手动挡</button><button id="requireClutch" aria-pressed="false">强制离合</button>
+   </div>
+   <p id="shiftNote" class="tuneNote"></p>
+   <div id="aids" role="group" aria-label="驾驶辅助">
+    <button id="aidABS" data-flag="2"><b>ABS</b><span>防抱死</span><em></em></button>
+    <button id="aidTCS" data-flag="4"><b>TCS</b><span>牵引力控制</span><em></em></button>
+    <button id="aidESC" data-flag="8"><b>ESC</b><span>车身稳定</span><em></em></button>
+   </div>
+   <p id="gripNote" class="tuneNote">表盘显示前后轮胎温和磨损率。持续漂移会加速磨损，雨水有助于降温。巡游时修车也会换上新胎。</p>
+   <p id="tuneRunning" hidden>联机仍在继续，设置即时生效。</p>
+  </section>
+ </div>
+ <div id="tuneBar">
+  <button id="tuneReset">恢复原厂</button>
+  <button id="previewCar">实车预览</button>
+  <button id="tuneDone" class="primary">完成</button>
+ </div>
+</dialog>
 <dialog id="nightDesk" aria-labelledby="deskTitle">
- <div class="deskTop"><div><small>RAINLINE　/　16</small><h2 id="deskTitle">自由巡游</h2></div><button id="deskClose" aria-label="关闭">×</button></div>
+ <div class="deskTop"><div><small>RAINLINE　/　17</small><h2 id="deskTitle">自由巡游</h2></div><button id="deskClose" aria-label="关闭">×</button></div>
  <section id="deskBody">
   <p id="deskLead"></p>
+  <section id="chaseGuide" hidden>
+   <div><b>01</b><span>入弯保持 8° 至 69° 侧滑，连续漂移得分更高。</span></div>
+   <div><b>02</b><span>与同向漂移的队友保持约 3 至 23 米，速度、角度越接近，加分越多。</span></div>
+   <div><b>03</b><span>每次碰撞扣 65 分，倒回重跑不再加分。冲线后按总分排名，同分比用时。</span></div>
+  </section>
   <div id="tripPlan"><div id="legRows"></div><div id="planAlert" role="status"></div></div>
   <div class="deskRow" id="flowRow"><span>社会车流</span><div id="trafficChoices" class="choices"></div></div>
   <div class="deskRow" id="assistRow"><span>漂移辅助</span><div id="assistChoices" class="choices"></div></div>
@@ -224,7 +283,14 @@ html.rotated #panel[open]{overflow:auto}
 <div class="manual" tabindex="0"><p>在「车手昵称」里取名或点「随机」，留空会自动分配。进房后也能在准备区改名，输入新昵称后点「改名」或按回车。</p>
 <p>好友房支持 2–6 人。通过邀请链接或 6 位房间码加入。所有车辆均可互撞，车损随比赛保留。地图、天气和时间跟随房主，车灯独立控制。擦碰路边障碍每次罚时 2 秒。</p>
 <dl>
-<dt>U</dt><dd>单人自由巡游。也可在「自由巡游」里创建 1–6 人车队，途中可加入。重庆、海湾赛车场连续绕圈，其余路线抵达尽头自动掉头。房主可随时切换车流和路线。</dd>
+<dt>调校</dt><dd>为每辆车分别选择车漆、轮毂颜色和悬挂高度。点「实车预览」后可边旋转车辆边调色。联机前先完成改装。</dd>
+<dt>驾驶设置</dt><dd>在「调校」或行驶中的「更多」切换手动挡、离合及 ABS 防抱死、TCS 牵引力控制、ESC 车身稳定。电动车采用固定单速。仪表数字为前后轮胎温与磨损率。</dd>
+<dt>F1 至 F5</dt><dd>驾驶中依次切换手动挡、ABS、TCS、ESC 和强制离合。若浏览器占用功能键，可点「更多」里的「驾驶设置」。</dd>
+<dt>[ / ]</dt><dd>手动挡降挡、升挡，也可用减号、等号。按住 Ctrl 或 Q 分离离合器。手机点 − 或 + 换挡，长按「离合」分离，向上滑动逐渐接合。</dd>
+<dt>动态天气</dt><dd>晴天逐渐转阴，雨带沿路线移动。雨停后路面会慢慢变干。隧道和地下车库内不下雨，车队共享天气进度。</dd>
+<dt>漂移追走</dt><dd>2 至 6 人同场。根据漂移距离、角度、连续性及与附近车手的同步程度计分。冲线后比总分，同分比用时。</dd>
+<dt>K / U</dt><dd>行驶时 K 进入自由摄影，H 隐藏摄影面板。单人可定格，联机巡游请先停车，车队继续行驶。U 隐藏驾驶界面，再按 U 或轻触画面恢复。</dd>
+<dt>车库 U</dt><dd>单人自由巡游。也可在「自由巡游」里创建 1–6 人车队，途中可加入。重庆、海湾赛车场连续绕圈，其余路线抵达尽头自动掉头。房主可随时切换车流和路线。</dd>
 <dt>E / X / Z</dt><dd>巡游中按住喇叭、闪大灯、切换双闪。R 原地修车，J 更改车流。手机点「更多」使用。</dd>
 <dt>I</dt><dd>回放最近 30 秒。空格暂停，左右键跳转一秒，Tab 换机位。停车后可在联机巡游中回看，联机竞赛结束后才能回看。导出包含游戏声音，浏览器不支持时保存无声视频。</dd>
 <dt>O</dt><dd>切换漂移辅助。在「练弯 · 设置」里可单独挑战极光冰湾的两个弯，练习不写入个人纪录。</dd>
@@ -235,7 +301,7 @@ html.rotated #panel[open]{overflow:auto}
 <dt>P</dt><dd>车库全屏看车，单人驾驶中定格现场。Tab 换角度，E 切换尾翼，J 切换展厅，H 隐藏界面</dd>
 <dt>C</dt><dd>车库进入碰撞试验。Tab 选择部位，1 / 2 / 3 选择速度，Q 切换撞点，C 撞击，空格暂停，R 修复，V 带伤试驾。气囊和水箱蒸汽只在试撞台展示，上路后动力不受限。雨天侧窗会挂水。前挡重撞后夹层白化，二次撞击撕开密封后，驾驶位和越肩视角会进雨</dd>
 <dt>空格</dt><dd>入弯轻点手刹，车尾向外滑时松开手刹。拟真档需要自己反打控角、给油维持，回正时逐渐收油和回方向。难以接回时可按 O 切换易控。</dd>
-<dt>K</dt><dd>在车库进入追影挑战。第一次跟随青色配速车，此后可追逐自己的蓝色影子。仅本机记录，最多保留 16 组车型、赛道、天气和昼夜组合。途中更改天气或时间会转为自由练习。</dd>
+<dt>车库 K</dt><dd>在车库进入追影挑战。第一次跟随青色配速车，此后可追逐自己的蓝色影子。仅本机记录，最多保留 16 组车型、赛道、天气和昼夜组合。途中更改天气或时间会转为自由练习。</dd>
 <dt>Tab / H</dt><dd>车外、驾驶位、越肩循环，在车外按住 H 回看</dd>
 <dt>拖动 / 滚轮</dt><dd>环绕车辆、调节距离</dd>
 <dt>L / Y / N</dt><dd>车灯、昼夜、天气</dd>
@@ -258,5 +324,5 @@ html.rotated #panel[open]{overflow:auto}
  });
 })();
 </script>
-<script type="module" src="rain.js?v=16" onerror="window.rainError()"></script>
+<script type="module" src="rain.js?v=17" onerror="window.rainError()"></script>
 </body></html>

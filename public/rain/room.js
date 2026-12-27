@@ -1,12 +1,15 @@
-const mapCount=11,carCount=6,seatCount=6,allCars=(1<<carCount)-1;
+const mapCount=16,carCount=9,seatCount=6,allCars=(1<<carCount)-1;
+const legacyCars=6,legacyMask=(1<<legacyCars)-1;
+const needs17=r=>r&&(r.course>=11||r.rain===4||r.kind==='tandem'||r.cup?.routes.some(n=>n>=11)||
+ r.players?.some(p=>p.car>=legacyCars||p.style));
 const controls=new Set(['start','course','traffic','day','rain','retire','reset','next','newCup','name']);
-const modernRoom=r=>r&&(r.kind==='cruise'||r.kind==='cup'||r.course>=10);
+const modernRoom=r=>r&&(r.kind==='cruise'||r.kind==='cup'||r.kind==='tandem'||r.course>=10);
 const circular=r=>r?.kind==='cruise'&&(r.course===4||r.course===10);
 const shortArc=d=>d-Math.round(d/3000)*3000;
 const pulsePeriod=650,latePulse=1250;
 const message={routes:'请选择三条不同的赛道，并将当前赛道设为首站',locked:'这届锦标赛已发车，下一届再加入吧',
  next:'本场已经结算，请前往下一站',preparing:'请等待房内车手都载入完毕',
- legacy:'房间内有旧版车手，请让对方刷新游戏，或改用其他车辆',version:'请刷新页面更新游戏版本',missing:'没有找到房间，请检查房间码',racing:'此房间正在比赛，请等房主返回准备区',full:'房间已有 6 人',expired:'座位已释放，请重新加入',busy:'当前房间已满，请稍后重试',owner:'只有房主可以操作',wait:'至少两位车手载入完毕后才能开始',
+ legacy:'房间内有旧版车手，请让对方刷新游戏后再试',version:'请刷新页面更新游戏版本',missing:'没有找到房间，请检查房间码',racing:'此房间正在比赛，请等房主返回准备区',full:'房间已有 6 人',expired:'座位已释放，请重新加入',busy:'当前房间已满，请稍后重试',owner:'只有房主可以操作',wait:'至少两位车手载入完毕后才能开始',
  legacySeats:'旧版车手在房时最多 4 人，请让对方刷新页面更新游戏',
  name:'请输入含汉字、字母或数字的车手名，留空可自动分配',slowName:'改名太快，请稍后重试',namePhase:'回到准备区后才能修改车手名'};
 const time=()=>performance.now(),epoch=()=>performance.timeOrigin+time();
@@ -27,6 +30,9 @@ export class Room{
  }
  now(){return epoch()+this.offset}
  send(m){
+  if(this.workerBuild===16&&(m.t==='rain'&&m.rain===4||m.t==='course'&&m.course>=11)){
+   this.event('info',message.version);return false;
+  }
   if(m.t==='name'&&this.canRename===false){this.event('info',message.version);return false}
   if(this.current&&this.ws?.readyState===1&&this.ws.bufferedAmount<(m.t==='car'?4096:16384)){
    if(m.round===undefined&&this.state&&controls.has(m.t))m={...m,round:this.state.round};
@@ -39,7 +45,8 @@ export class Room{
   this.loadedCourse=params.loaded?params.course:undefined;this.closing=false;this.dial(false);
  }
  loadState(){
-  return {loaded:!!this.params.loaded,mask:this.loadedMask,course:this.loadedCourse,round:this.state?.round};
+  return {loaded:!!this.params.loaded,mask:this.workerBuild===16?this.loadedMask&legacyMask:this.loadedMask,
+   course:this.loadedCourse,round:this.state?.round};
  }
  flushReady(){
   // Completion can coincide with a socket swap or a saturated send
@@ -58,13 +65,19 @@ export class Room{
   const expired=()=>{if(this.next===w){this.next=null;w.close();this.retryLater(this.current)}};
   let watchdog=setTimeout(expired,10000);
   let sentAt=time(),sentReady=false,sentMask,offer=null;
-  w.onopen=()=>{
-   if(w!==this.next||this.closing){w.close();return}
-   sentAt=time();
+  // A V16 worker can still be serving an older invite while new pages
+  // roll out. Negotiate on this same socket, never open a second seat.
+  const greet=legacy=>{
    const hello=this.token?{t:'join',code:this.code,token:this.token,...this.loadState(),swap,handoff:1,ack:this.ack}:this.params;
    sentReady=!!hello.loaded;sentMask=hello.mask??allCars;
    const target=swap&&time()<this.gatherUntil?this.destination:undefined;
-   w.send(JSON.stringify({...hello,version:3,edition:16,maps:mapCount,cars:carCount,seats:seatCount,group:1,target}));
+   w.send(JSON.stringify({...hello,version:3,edition:legacy?16:17,maps:legacy?11:mapCount,cars:legacy?legacyCars:carCount,
+    mask:legacy&&hello.mask!=null?hello.mask&legacyMask:hello.mask,seats:seatCount,group:1,target}));
+  };
+  w.onopen=()=>{
+   if(w!==this.next||this.closing){w.close();return}
+   sentAt=time();
+   greet(false);
   };
   w.onmessage=e=>{
    if(this.closing||w!==this.ws&&w!==this.next)return;
@@ -72,6 +85,12 @@ export class Room{
    try{m=JSON.parse(e.data)}catch{return}
    if(w===this.next){
     if(m.t==='error'){
+     const request=this.params;
+     if(m.code==='version'&&!w.retried&&!needs17(this.state)&&
+        (this.token||!request.style&&!(request.car>=legacyCars)&&
+          (request.t==='join'||!needs17(request)&&!request.routes?.some?.(n=>n>=11)))){
+      w.retried=true;greet(true);return;
+     }
      if(this.current||m.code==='missing'&&(this.token||this.tries<4)||m.code==='busy'&&this.tries<2){w.close();return}
      this.fail(message[m.code]||'进入失败');return;
     }
@@ -80,12 +99,15 @@ export class Room{
      // A running race may straddle a deployment. Never transfer a new
      // course or car to an older worker that cannot simulate it.
      const seats=m.seats??4;
-     if(modernRoom(this.state)&&m.edition!==16){w.close();return}
+     if(m.edition!==17&&(modernRoom(this.state)&&m.edition!==16||needs17(this.state))){w.close();return}
      if(this.state&&(this.state.seats>seats||this.state.course>=(m.maps??9)||
         this.state.players.some(p=>p.id>=seats||p.car>=(m.cars??5)))){w.close();return}
      w.to=m.to;
      clearTimeout(watchdog);watchdog=setTimeout(expired,16000);
-     if(!this.send({t:'candidate',to:m.to,ref:m.ref,seats,edition:m.edition}))w.close();
+     // Old sources understand edition 16 only. A V17 destination reads
+     // the old image, then advertises its own build in the first snapshot.
+     const edition=this.workerBuild===16&&m.edition===17?16:m.edition;
+     if(!this.send({t:'candidate',to:m.to,ref:m.ref,seats,edition}))w.close();
      return;
     }
     if(m.t==='prepared'&&m.id===w.checkpoint){
@@ -109,9 +131,10 @@ export class Room{
     m.seats??=this.state?.seats??4;
     // Old workers defaulted unknown selections to index 0. Release a
     // newly allocated seat instead of silently starting the wrong race.
-    m.kind??='race';m.traffic??=0;m.mask??=allCars;m.cup??=null;
+    m.kind??='race';m.traffic??=0;m.mask??=legacyMask;m.cup??=null;
     if(!this.token&&((this.params.t==='create'&&
-      (m.course!==(this.params.course??0)||m.kind!==(this.params.kind??'race')))||m.car!==(this.params.car??0))){
+      (m.course!==(this.params.course??0)||m.kind!==(this.params.kind??'race')||
+       this.params.rain===4&&m.rain!==4))||m.car!==(this.params.car??0)||this.params.style&&m.style===undefined)){
      w.send(JSON.stringify({t:'leave'}));this.fail(message.version);return;
     }
     clearTimeout(watchdog);clearTimeout(this.retry);clearTimeout(this.renew);clearTimeout(this.notice);
@@ -119,7 +142,7 @@ export class Room{
     this.destination=null;this.gatherUntil=0;
     this.current=true;this.ws=w;this.next=null;this.last=arrived;this.downSince=0;this.notified=false;
     if(old&&old!==w)old.close();
-    this.id=m.id;this.token=m.token;this.code=m.code;this.tries=0;
+    this.id=m.id;this.token=m.token;this.code=m.code;this.tries=0;this.workerBuild=m.build??16;
     if(first)this.offset=m.now-performance.timeOrigin-(arrived+sentAt)*.5;
     this.best=Infinity;
     if(first){
@@ -159,7 +182,7 @@ export class Room{
    }
    if(m.t==='commitMove'){
     if(this.next?.readyState===1&&this.next.prepared===m.id){
-     this.next.send(JSON.stringify({t:'go',id:m.id,grant:m.grant}));
+     this.next.send(JSON.stringify({t:'go',id:m.id,grant:m.grant,slides:m.slides,mac:m.mac}));
     }
     return;
    }
@@ -191,7 +214,7 @@ export class Room{
     return;
    }
    if(m.t==='room'){
-    m.kind??='race';m.traffic??=0;m.mask??=allCars;m.cup??=null;
+    m.kind??='race';m.traffic??=0;m.mask??=legacyMask;m.cup??=null;this.workerBuild=m.build??16;
     this.canRename=m.seats!=null;
     m.seats??=4;
     if(![4,seatCount].includes(m.seats)||m.players.some(p=>!Number.isInteger(p.id)||p.id<0||p.id>=m.seats)){
@@ -218,6 +241,13 @@ export class Room{
     this.event('room',m);return;
    }
    if(m.round!==this.state?.round)return;
+   if(m.t==='score'&&this.state?.kind==='tandem'){
+    for(const row of m.rows){
+     const p=this.bySeat[row[0]];
+     if(p)p.score=row;
+    }
+    this.event('score',this.state);return;
+   }
    if(m.t==='impact'){
     if(m.seq<=this.seen)return;
     this.seen=m.seq;
@@ -318,7 +348,8 @@ export class Room{
   if(!this.state)return;
   // A cached player can still expose the old 128-float bridge. Do not
   // let a fifth car overwrite the first four damage records or disappear.
-  if(out.length<176&&this.state.players.some(p=>p.id>=4)){
+  const oldBridge=out.length<222;
+  if(out.length<176&&this.state.players.some(p=>p.id>=4)||oldBridge&&needs17(this.state)){
    if(!this.closing)this.fail(message.version);return;
   }
   if(this.spawnPose){
@@ -334,6 +365,7 @@ export class Room{
   }
   if(!this.current&&this.downSince&&time()-this.downSince>1550)out[3]=0;
   for(const p of this.state.players){
+   if(!oldBridge)out[216+p.id]=p.style||0;
    const extra=p.id>=4?128+24*(p.id-4):0;
    if(p.wear?.length===4)out.set(p.wear,extra?extra+12:64+4*p.id);
    if(p.bends?.length===4)out.set(p.bends,extra?extra+16:96+4*p.id);
@@ -359,7 +391,7 @@ export class Room{
    let k=q.length-1;while(k>0&&q[k].at>target)k--;
    const a=q[k],b=q[k+1]||a;
    const t=clamp((target-a.at)/Math.max(1,b.at-a.at),0,1);
-   const i=extra||16+12*p.id;out[i]=1;out[i+11]=p.car+carCount*p.lights;
+   const i=extra||16+12*p.id;out[i]=1;out[i+11]=p.car+(oldBridge?legacyCars:carCount)*p.lights;
    for(let j=0;j<10;j++){
     const delta=b.d[j]-a.d[j];out[i+1+j]=a.d[j]+(j===2?wrap(delta):j===0&&loop?shortArc(delta):delta)*t;
    }
